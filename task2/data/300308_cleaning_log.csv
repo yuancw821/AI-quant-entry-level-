@@ -1,0 +1,5 @@
+﻿step,date,field,original,action,note
+type_convert,ALL,ALL,242,converted,共 242 行完成类型转换
+sort,ALL,date,降序,sorted_ascending,按日期升序排列
+derive,ALL,"pct_chg, amplitude, log_return",N/A,added,新增3个衍生字段：涨跌幅、振幅、对数收益率
+flag,ALL,status,N/A,added,新增status字段：NORMAL/SUSPENDED/LIMIT_UP/LIMIT_DOWN

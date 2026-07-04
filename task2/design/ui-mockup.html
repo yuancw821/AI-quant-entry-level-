@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>中际旭创（300308）技术指标分析系统 — UI 设计稿</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #f5f6fa;
+    color: #2C2C2A;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  /* ===== 顶部导航 ===== */
+  .topbar {
+    background: #fff;
+    border-bottom: 1px solid #e0e0e0;
+    padding: 10px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .topbar h1 { font-size: 16px; font-weight: 600; color: #185FA5; }
+  .topbar .subtitle { font-size: 12px; color: #888; margin-left: 12px; }
+  .topbar-right { display: flex; gap: 10px; align-items: center; }
+  .btn {
+    padding: 6px 14px;
+    border-radius: 6px;
+    border: 1px solid #d0d0d0;
+    background: #fff;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn:hover { background: #f0f4ff; border-color: #185FA5; }
+  .btn-primary { background: #185FA5; color: #fff; border-color: #185FA5; }
+  .btn-primary:hover { background: #0C447C; }
+
+  /* ===== 主布局 ===== */
+  .main {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 16px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* ===== 卡片通用 ===== */
+  .card {
+    background: #fff;
+    border-radius: 10px;
+    border: 1px solid #e8e8e8;
+    overflow: hidden;
+  }
+  .card-header {
+    padding: 10px 16px;
+    font-weight: 600;
+    font-size: 14px;
+    border-bottom: 1px solid #f0f0f0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #fafbfc;
+  }
+  .card-body { padding: 12px 16px; }
+
+  /* ===== 主图区域 ===== */
+  .chart-main {
+    height: 420px;
+    background: #fff;
+    border-radius: 10px;
+    border: 1px solid #e8e8e8;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+  .chart-toolbar {
+    padding: 6px 12px;
+    border-bottom: 1px solid #f0f0f0;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 12px;
+  }
+  .chart-toolbar .tag {
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    cursor: pointer;
+    border: 1px solid #d0d0d0;
+    background: #fff;
+  }
+  .chart-toolbar .tag.active { background: #185FA5; color: #fff; border-color: #185FA5; }
+  .chart-placeholder {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #bbb;
+    font-size: 14px;
+    background: linear-gradient(180deg, #fefefe 0%, #f8f9fc 100%);
+    position: relative;
+  }
+
+  /* K线模拟 */
+  .kline-sim {
+    position: absolute;
+    inset: 20px 40px;
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    overflow: hidden;
+  }
+  .kline-bar {
+    flex: 1;
+    min-width: 4px;
+    border-radius: 1px 1px 0 0;
+    position: relative;
+  }
+  .kline-bar.up { background: #D32F2F; }
+  .kline-bar.down { background: #2E7D32; }
+
+  /* 布林带模拟 */
+  .bb-sim {
+    position: absolute;
+    inset: 20px 40px;
+    pointer-events: none;
+  }
+  .bb-band {
+    position: absolute;
+    left: 0; right: 0;
+    border-radius: 20px;
+    opacity: 0.12;
+  }
+  .bb-upper { top: 18%; height: 22%; background: #D32F2F; }
+  .bb-lower { top: 58%; height: 22%; background: #2E7D32; }
+  .bb-mid { top: 38%; height: 0; border-top: 1.5px dashed #888; position: absolute; left: 0; right: 0; }
+
+  /* VWAP 模拟 */
+  .vwap-sim {
+    position: absolute;
+    bottom: 40%;
+    left: 40px; right: 40px;
+    height: 2px;
+    background: #1976D2;
+    opacity: 0.7;
+    border-radius: 1px;
+  }
+
+  /* 成交量模拟 */
+  .vol-sim {
+    position: absolute;
+    bottom: 0;
+    left: 40px; right: 40px;
+    height: 60px;
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+  }
+  .vol-bar {
+    flex: 1;
+    min-width: 4px;
+    border-radius: 1px 1px 0 0;
+    opacity: 0.5;
+  }
+  .vol-bar.up { background: #D32F2F; }
+  .vol-bar.down { background: #2E7D32; }
+
+  /* ===== 指标面板网格 ===== */
+  .indicator-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  /* 指标卡片 */
+  .indicator-card .card-header { cursor: pointer; }
+  .indicator-card .card-header .arrow { transition: transform 0.2s; }
+  .indicator-card.collapsed .card-body { display: none; }
+  .indicator-card.collapsed .arrow { transform: rotate(-90deg); }
+
+  .param-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: 12px;
+  }
+  .param-row label { width: 80px; color: #666; text-align: right; }
+  .param-row input[type=number] {
+    width: 60px;
+    padding: 3px 6px;
+    border: 1px solid #d0d0d0;
+    border-radius: 4px;
+    font-size: 12px;
+  }
+  .param-row .range-val { width: 32px; text-align: center; color: #185FA5; font-weight: 500; }
+
+  .chart-mini {
+    height: 160px;
+    background: #fafbfc;
+    border-radius: 6px;
+    border: 1px solid #f0f0f0;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* RSI 模拟图 */
+  .rsi-chart { position: absolute; inset: 10px 20px; }
+  .rsi-line { fill: none; stroke-width: 1.5; }
+  .rsi-overbought { position: absolute; top: 10px; left: 20px; right: 20px; height: 30%; border-bottom: 1px dashed #E24B4A; }
+  .rsi- Emma { position: absolute; bottom: 10px; left: 20px; right: 20px; height: 30%; border-top: 1px dashed #3B6D11; }
+
+  /* MACD 模拟图 */
+  .macd-chart { position: absolute; inset: 10px 20px; }
+  .macd-bars { position: absolute; bottom: 0; left: 20px; right: 20px; top: 50%; display: flex; align-items: flex-end; gap: 1px; }
+  .macd-bar { flex: 1; min-width: 3px; }
+  .macd-bar.pos { background: #D32F2F; opacity: 0.7; }
+  .macd-bar.neg { background: #2E7D32; opacity: 0.7; }
+  .macd-line-dif, .macd-line-dea {
+    position: absolute;
+    left: 20px; right: 20px;
+    top: 0; bottom: 50%;
+  }
+
+  /* ===== 诊断结论区域 ===== */
+  .diagnosis-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .signal-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .signal-table th {
+    background: #f5f6fa;
+    padding: 6px 10px;
+    text-align: left;
+    font-weight: 500;
+    border-bottom: 1px solid #e8e8e8;
+    color: #666;
+  }
+  .signal-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid #f5f5f5;
+  }
+  .signal-bull { color: #D32F2F; font-weight: 500; }
+  .signal-bear { color: #2E7D32; font-weight: 500; }
+  .signal-neutral { color: #888; }
+
+  .star { color: #FAAC0C; font-size: 14px; }
+  .star-empty { color: #ddd; }
+
+  .advice-box {
+    padding: 12px 16px;
+    background: #f8f9fc;
+    border-radius: 8px;
+    margin-bottom: 8px;
+    font-size: 13px;
+    line-height: 1.8;
+  }
+  .advice-label { font-weight: 500; color: #666; width: 90px; display: inline-block; }
+  .advice-value { font-weight: 500; }
+  .advice-risk { color: #E24B4A; }
+
+  /* ===== 仿真色块 ===== */
+  .mock-line {
+    position: absolute;
+    height: 2px;
+    border-radius: 1px;
+  }
+  .mock-fill {
+    position: absolute;
+    opacity: 0.08;
+    border-radius: 20px;
+  }
+
+  /* ===== 底部状态栏 ===== */
+  .statusbar {
+    padding: 6px 24px;
+    background: #fff;
+    border-top: 1px solid #e0e0e0;
+    font-size: 11px;
+    color: #888;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  /* 设计标注 */
+  .design-note {
+    display: inline-block;
+    background: #FFF8E1;
+    color: #F57F17;
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    margin-left: 6px;
+    font-weight: 500;
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== 顶部导航 ===== -->
+<div class="topbar">
+  <div style="display:flex;align-items:baseline;gap:8px;">
+    <h1>📈 技术指标分析系统</h1>
+    <span class="subtitle">中际旭创（300308.SZ）</span>
+    <span class="design-note">UI 设计稿</span>
+  </div>
+  <div class="topbar-right">
+    <span style="font-size:12px;color:#888;">数据: 2025-07-04 ~ 2026-07-03（242 日）</span>
+    <button class="btn">📥 上传数据</button>
+    <button class="btn btn-primary">📋 生成诊断报告</button>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- ===== 主图：K线 + 成交量 ===== -->
+  <div class="chart-main">
+    <div class="chart-toolbar">
+      <span style="font-weight:500;font-size:13px;">价格走势</span>
+      <span style="color:#bbb;">|</span>
+      <span class="tag active">MA5/10/20</span>
+      <span class="tag active">布林带</span>
+      <span class="tag active">VWAP</span>
+      <span class="tag">成交量</span>
+      <span style="margin-left:auto;color:#888;font-size:11px;">鼠标滚轮缩放 · 拖拽平移</span>
+    </div>
+    <div class="chart-placeholder">
+      <!-- 布林带模拟 -->
+      <div class="bb-sim">
+        <div class="bb-band bb-upper"></div>
+        <div class="bb-mid"></div>
+        <div class="bb-band bb-lower"></div>
+      </div>
+      <!-- K线模拟 -->
+      <div class="kline-sim" id="klineSim"></div>
+      <!-- VWAP 模拟 -->
+      <div class="vwap-sim"></div>
+      <!-- 成交量模拟 -->
+      <div class="vol-sim" id="volSim"></div>
+      <!-- 标注 -->
+      <div style="position:absolute;top:8px;right:12px;font-size:10px;color:#999;">
+        <div>收盘 ¥826.40 <span style="color:#D32F2F;">+2.3%</span></div>
+        <div style="color:#1976D2;margin-top:2px;">VWAP ¥798.15 ↑</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 指标面板：2×2 网格 ===== -->
+  <div class="indicator-grid">
+
+    <!-- RSI 面板 -->
+    <div class="card indicator-card">
+      <div class="card-header">
+        <span>📊 RSI 相对强弱指数</span>
+        <span class="arrow">▼</span>
+      </div>
+      <div class="card-body">
+        <div class="param-row">
+          <label>周期 N</label>
+          <input type="number" value="14" min="2" max="50">
+          <span style="color:#999;">（2~50）</span>
+        </div>
+        <div class="param-row">
+          <label>超买阈值</label>
+          <input type="number" value="70" min="50" max="100">
+        </div>
+        <div class="param-row">
+          <label>超卖阈值</label>
+          <input type="number" value="30" min="0" max="50">
+          <button class="btn" style="margin-left:auto;padding:3px 10px;">重算</button>
+        </div>
+        <div class="chart-mini">
+          <!-- RSI 模拟图 -->
+          <div class="rsi-chart">
+            <svg viewBox="0 0 400 120" width="100%" height="100%" style="position:absolute;inset:0;">
+              <defs>
+                <linearGradient id="rsiGrad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#1976D2"/>
+                  <stop offset="100%" stop-color="#E24B4A"/>
+                </linearGradient>
+              </defs>
+              <!-- 超买线 -->
+              <line x1="0" y1="36" x2="400" y2="36" stroke="#E24B4A" stroke-width="0.8" stroke-dasharray="4,3"/>
+              <text x="380" y="32" font-size="9" fill="#E24B4A">超买 70</text>
+              <!-- 超卖线 -->
+              <line x1="0" y1="96" x2="400" y2="96" stroke="#3B6D11" stroke-width="0.8" stroke-dasharray="4,3"/>
+              <text x="380" y="110" font-size="9" fill="#3B6D11">超卖 30</text>
+              <!-- 中线 -->
+              <line x1="0" y1="66" x2="400" y2="66" stroke="#bbb" stroke-width="0.5"/>
+              <!-- RSI 曲线模拟 -->
+              <path d="M0,80 Q40,75 80,60 T160,50 T240,40 T320,55 T400,65" fill="none" stroke="url(#rsiGrad)" stroke-width="2"/>
+              <!-- 最新值标注 -->
+              <circle cx="385" cy="63" r="3" fill="#1976D2"/>
+              <text x="350" y="58" font-size="9" fill="#1976D2" font-weight="500">65.3</text>
+            </svg>
+          </div>
+        </div>
+        <div style="margin-top:8px;font-size:11px;color:#888;text-align:right;">最新 RSI: <strong style="color:#1976D2;">65.3</strong> 偏强（未超买）</div>
+      </div>
+    </div>
+
+    <!-- MACD 面板 -->
+    <div class="card indicator-card">
+      <div class="card-header">
+        <span>📈 MACD 指数平滑异同移动平均</span>
+        <span class="arrow">▼</span>
+      </div>
+      <div class="card-body">
+        <div class="param-row">
+          <label>快线 EMA</label>
+          <input type="number" value="12" min="2" max="50">
+          <label style="width:60px;">慢线 EMA</label>
+          <input type="number" value="26" min="2" max="50">
+        </div>
+        <div class="param-row">
+          <label>信号线</label>
+          <input type="number" value="9" min="2" max="30">
+          <button class="btn" style="margin-left:auto;padding:3px 10px;">重算</button>
+        </div>
+        <div class="chart-mini">
+          <!-- MACD 模拟图 -->
+          <svg viewBox="0 0 400 140" width="100%" height="100%" style="position:absolute;inset:0;">
+            <!-- 零轴 -->
+            <line x1="0" y1="70" x2="400" y2="70" stroke="#999" stroke-width="0.6"/>
+            <text x="5" y="68" font-size="8" fill="#999">0</text>
+            <!-- 柱状图 -->
+            <rect x="20" y="70" width="8" height="-15" fill="#D32F2F" opacity="0.7" rx="1"/>
+            <rect x="35" y="70" width="8" height="-22" fill="#D32F2F" opacity="0.7" rx="1"/>
+            <rect x="50" y="70" width="8" height="-30" fill="#D32F2F" opacity="0.7" rx="1"/>
+            <rect x="65" y="70" width="8" height="-20" fill="#D32F2F" opacity="0.7" rx="1"/>
+            <rect x="80" y="70" width="8" height="-8" fill="#D32F2F" opacity="0.5" rx="1"/>
+            <rect x="95" y="70" width="8" height="5" fill="#2E7D32" opacity="0.5" rx="1"/>
+            <rect x="110" y="70" width="8" height="12" fill="#2E7D32" opacity="0.5" rx="1"/>
+            <rect x="125" y="70" width="8" height="20" fill="#2E7D32" opacity="0.6" rx="1"/>
+            <rect x="140" y="70" width="8" height="28" fill="#2E7D32" opacity="0.7" rx="1"/>
+            <rect x="155" y="70" width="8" height="35" fill="#2E7D32" opacity="0.8" rx="1"/>
+            <rect x="170" y="70" width="8" height="30" fill="#2E7D32" opacity="0.7" rx="1"/>
+            <rect x="185" y="70" width="8" height="22" fill="#2E7D32" opacity="0.6" rx="1"/>
+            <rect x="200" y="70" width="8" height="10" fill="#2E7D32" opacity="0.5" rx="1"/>
+            <rect x="215" y="70" width="8" height="-5" fill="#D32F2F" opacity="0.4" rx="1"/>
+            <rect x="230" y="70" width="8" height="-18" fill="#D32F2F" opacity="0.6" rx="1"/>
+            <rect x="245" y="70" width="8" height="-25" fill="#D32F2F" opacity="0.7" rx="1"/>
+            <rect x="260" y="70" width="8" height="-20" fill="#D32F2F" opacity="0.6" rx="1"/>
+            <rect x="275" y="70" width="8" height="-10" fill="#D32F2F" opacity="0.5" rx="1"/>
+            <rect x="290" y="70" width="8" height="8" fill="#2E7D32" opacity="0.5" rx="1"/>
+            <rect x="305" y="70" width="8" height="16" fill="#2E7D32" opacity="0.6" rx="1"/>
+            <rect x="320" y="70" width="8" height="25" fill="#2E7D32" opacity="0.7" rx="1"/>
+            <rect x="335" y="70" width="8" height="20" fill="#2E7D32" opacity="0.6" rx="1"/>
+            <rect x="350" y="70" width="8" height="12" fill="#2E7D32" opacity="0.5" rx="1"/>
+            <rect x="365" y="70" width="8" height="5" fill="#2E7D32" opacity="0.4" rx="1"/>
+            <!-- DIF 线 -->
+            <path d="M24,85 Q50,88 65,82 T110,90 T155,95 T200,85 T245,75 T290,80 T335,72 T380,68" fill="none" stroke="#1976D2" stroke-width="1.5"/>
+            <!-- DEA 线 -->
+            <path d="M24,88 Q50,90 65,86 T110,92 T155,98 T200,90 T245,82 T290,84 T335,78 T380,74" fill="none" stroke="#7B1FA2" stroke-width="1.5"/>
+            <!-- 金叉标注 -->
+            <circle cx="158" cy="96" r="3" fill="#fff" stroke="#3B6D11" stroke-width="1.5"/>
+            <text x="130" y="115" font-size="8" fill="#3B6D11">● 金叉</text>
+            <!-- 死叉标注 -->
+            <circle cx="248" cy="74" r="3" fill="#fff" stroke="#E24B4A" stroke-width="1.5"/>
+            <text x="252" y="115" font-size="8" fill="#E24B4A">● 死叉</text>
+          </svg>
+        </div>
+        <div style="margin-top:8px;font-size:11px;color:#888;text-align:right;">
+          DIF: <strong style="color:#1976D2;">12.3</strong>
+          DEA: <strong style="color:#7B1FA2;">8.7</strong>
+          <span style="color:#3B6D11;margin-left:8px;">柱状图扩张（多头）</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 布林带面板 -->
+    <div class="card indicator-card">
+      <div class="card-header">
+        <span>📉 布林带 Bollinger Bands</span>
+        <span class="arrow">▼</span>
+      </div>
+      <div class="card-body">
+        <div class="param-row">
+          <label>周期 N</label>
+          <input type="number" value="20" min="5" max="50">
+          <label style="width:60px;">标准差 K</label>
+          <input type="number" value="2.0" step="0.1" min="1.0" max="4.0">
+        </div>
+        <div class="param-row">
+          <button class="btn" style="margin-left:auto;padding:3px 10px;">重算</button>
+        </div>
+        <div class="chart-mini">
+          <!-- 布林带模拟图 -->
+          <svg viewBox="0 0 400 140" width="100%" height="100%" style="position:absolute;inset:0;">
+            <!-- 上轨 -->
+            <path d="M20,25 Q100,20 200,28 T380,22" fill="none" stroke="#D32F2F" stroke-width="1.3"/>
+            <!-- 下轨 -->
+            <path d="M20,110 Q100,115 200,108 T380,112" fill="none" stroke="#2E7D32" stroke-width="1.3"/>
+            <!-- 中轨 -->
+            <path d="M20,68 Q100,65 200,70 T380,66" fill="none" stroke="#999" stroke-width="1" stroke-dasharray="4,3"/>
+            <!-- 填充区域 -->
+            <path d="M20,25 Q100,20 200,28 T380,22 L380,112 Q200,108 100,115 T20,110 Z" fill="#185FA5" opacity="0.06"/>
+            <!-- 价格线 -->
+            <path d="M20,60 Q60,55 100,62 T180,58 T240,48 T300,52 T380,58" fill="none" stroke="#333" stroke-width="1.5"/>
+            <!-- 挤压标注 -->
+            <rect x="60" y="20" width="50" height="95" fill="none" stroke="#7B1FA2" stroke-width="1" stroke-dasharray="3,2" rx="3"/>
+            <text x="62" y="18" font-size="7" fill="#7B1FA2">挤压</text>
+            <!-- 扩张标注 -->
+            <rect x="260" y="15" width="60" height="106" fill="none" stroke="#E24B4A" stroke-width="1" stroke-dasharray="3,2" rx="3"/>
+            <text x="262" y="13" font-size="7" fill="#E24B4A">扩张</text>
+            <!-- %B 标注 -->
+            <text x="350" y="135" font-size="8" fill="#1976D2;">%B = 0.72（接近上轨）</text>
+          </svg>
+        </div>
+        <div style="margin-top:8px;font-size:11px;color:#888;text-align:right;">
+          上轨 ¥902 · 中轨 ¥798 · 下轨 ¥694 · <strong style="color:#1976D2;">%B=0.72</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- ATR 面板 -->
+    <div class="card indicator-card">
+      <div class="card-header">
+        <span>〰 ATR 平均真实波幅</span>
+        <span class="arrow">▼</span>
+      </div>
+      <div class="card-body">
+        <div class="param-row">
+          <label>周期 N</label>
+          <input type="number" value="14" min="2" max="50">
+          <span style="color:#999;">（真实波幅平滑周期）</span>
+          <button class="btn" style="margin-left:auto;padding:3px 10px;">重算</button>
+        </div>
+        <div class="chart-mini">
+          <!-- ATR 模拟图 -->
+          <svg viewBox="0 0 400 140" width="100%" height="100%" style="position:absolute;inset:0;">
+            <!-- 历史分位线 -->
+            <line x1="0" y1="30" x2="400" y2="30" stroke="#E24B4A" stroke-width="0.6" stroke-dasharray="3,2"/>
+            <text x="380" y="28" font-size="8" fill="#E24B4A">高波动分位</text>
+            <line x1="0" y1="70" x2="400" y2="70" stroke="#FAAC0C" stroke-width="0.6" stroke-dasharray="3,2"/>
+            <text x="380" y="84" font-size="8" fill="#FAAC0C">中波动分位</text>
+            <line x1="0" y1="110" x2="400" y2="110" stroke="#3B6D11" stroke-width="0.6" stroke-dasharray="3,2"/>
+            <text x="380" y="124" font-size="8" fill="#3B6D11">低波动分位</text>
+            <!-- ATR 曲线 -->
+            <path d="M0,108 Q50,105 100,90 T200,60 T300,35 T400,28" fill="none" stroke="#E24B4A" stroke-width="2"/>
+            <!-- 最新值 -->
+            <circle cx="390" cy="28" r="3" fill="#E24B4A"/>
+            <text x="350" y="22" font-size="9" fill="#E24B4A" font-weight="500">ATR=42.8 ↑</text>
+          </svg>
+        </div>
+        <div style="margin-top:8px;font-size:11px;color:#888;text-align:right;">
+          当前 ATR: <strong style="color:#E24B4A;">42.8</strong>（高波动环境，历史 85% 分位）
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== VWAP 单独一行 ===== -->
+  <div class="card indicator-card">
+    <div class="card-header">
+      <span>📍 VWAP 成交量加权平均价</span>
+      <span class="arrow">▼</span>
+    </div>
+    <div class="card-body">
+      <div class="param-row">
+        <label>重置周期</label>
+        <select style="padding:3px 6px;border:1px solid #d0d0d0;border-radius:4px;font-size:12px;">
+          <option>日内（每日重置）</option>
+          <option>5 日滚动</option>
+          <option>20 日滚动</option>
+        </select>
+        <button class="btn" style="margin-left:auto;padding:3px 10px;">重算</button>
+      </div>
+      <div style="height:120px;background:#fafbfc;border-radius:6px;border:1px solid #f0f0f0;position:relative;overflow:hidden;">
+        <svg viewBox="0 0 600 100" width="100%" height="100%" style="position:absolute;inset:0;">
+          <!-- 价格线 -->
+          <path d="M20,65 Q100,55 200,45 T400,50 T580,38" fill="none" stroke="#333" stroke-width="1.5"/>
+          <!-- VWAP 线 -->
+          <path d="M20,70 Q100,68 200,60 T400,58 T580,55" fill="none" stroke="#1976D2" stroke-width="2"/>
+          <!-- 填充：价格在 VWAP 上方 -->
+          <path d="M20,65 Q100,55 200,45 T400,50 T580,38 L580,55 Q400,58 200,60 T20,70 Z" fill="#D32F2F" opacity="0.05"/>
+          <!-- 填充：价格在 VWAP 下方 -->
+          <path d="M20,70 Q100,68 200,60 T400,58 T580,55 L580,38 Q400,50 200,45 T20,65 Z" fill="#2E7D32" opacity="0.05"/>
+          <text x="20" y="14" font-size="9" fill="#1976D2" font-weight="500">VWAP 曲线（蓝）</text>
+          <text x="20" y="92" font-size="9" fill="#333">价格曲线（黑）</text>
+          <text x="400" y="14" font-size="9" fill="#3B6D11;">● 价格 &gt; VWAP = 偏多</text>
+        </svg>
+      </div>
+      <div style="margin-top:8px;font-size:11px;color:#888;text-align:right;">
+        最新收盘 ¥826.40 / VWAP ¥798.15 = <strong style="color:#3B6D11;">+3.5%（偏多）</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 诊断结论与投资策略 ===== -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+    <!-- 指标信号汇总 -->
+    <div class="card">
+      <div class="card-header">📋 指标信号汇总</div>
+      <div class="card-body" style="padding:0;">
+        <table class="signal-table">
+          <thead>
+            <tr>
+              <th>指标</th>
+              <th>当前值</th>
+              <th>信号</th>
+              <th>强度</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>RSI（14）</td>
+              <td>65.3</td>
+              <td class="signal-bull">偏强（未超买）</td>
+              <td>★★☆</td>
+            </tr>
+            <tr>
+              <td>MACD</td>
+              <td>DIF&gt;DEA</td>
+              <td class="signal-bull">金叉 · 零轴上方</td>
+              <td>★★★</td>
+            </tr>
+            <tr>
+              <td>布林带</td>
+              <td>%B=0.72</td>
+              <td class="signal-bull">接近上轨 · 通道扩张</td>
+              <td>★★☆</td>
+            </tr>
+            <tr>
+              <td>ATR（14）</td>
+              <td>42.8</td>
+              <td class="signal-neutral">高波动环境（85% 分位）</td>
+              <td>—</td>
+            </tr>
+            <tr>
+              <td>VWAP</td>
+              <td>收盘&gt;VWAP</td>
+              <td class="signal-bull">偏多（价格在中轨上方）</td>
+              <td>★★☆</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 投资策略建议 -->
+    <div class="card">
+      <div class="card-header">💡 投资策略建议</div>
+      <div class="card-body">
+        <div class="advice-box">
+          <div><span class="advice-label">方向判断</span><span class="advice-value" style="color:#D32F2F;">震荡偏多</span> <span style="color:#888;font-size:12px;">（4 多 / 0 空 / 1 中性）</span></div>
+          <div><span class="advice-label">操作建议</span><span class="advice-value">可关注逢低买入机会，但不追高</span></div>
+          <div><span class="advice-label">动态止损</span><span class="advice-value" style="color:#E24B4A;">¥740.80</span> <span style="color:#888;font-size:12px;">（当前价 − 2×ATR）</span></div>
+        </div>
+        <div style="margin-top:8px;">
+          <div style="font-weight:500;font-size:12px;color:#666;margin-bottom:6px;">⚠️ 风险提示</div>
+          <div style="font-size:12px;color:#E24B4A;line-height:1.8;">
+            • ATR 处于历史高位，日内波动较大，注意仓位控制<br>
+            • RSI 接近超买区，短期追高风险增加<br>
+            • 布林带通道扩张中，趋势可能延续，但需防范突然回调
+          </div>
+        </div>
+        <button class="btn btn-primary" style="margin-top:12px;width:100%;">📥 导出诊断报告（Markdown）</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ===== 底部状态栏 ===== -->
+<div class="statusbar">
+  <span>数据文件: data/300308_clean_daily.csv · 242 条记录 · 最新: 2026-07-03</span>
+  <span>系统状态: 就绪 · 指标已计算 · 最后更新: 2026-07-04 19:30</span>
+</div>
+
+<script>
+// 生成 K 线模拟数据
+(function() {
+  const klineEl = document.getElementById('klineSim');
+  const volEl = document.getElementById('volSim');
+  if (!klineEl || !volEl) return;
+  const count = 80;
+  let prices = [];
+  let p = 600;
+  for (let i = 0; i < count; i++) {
+    const change = (Math.random() - 0.42) * 30;
+    p = Math.max(p + change, 100);
+    prices.push(p);
+  }
+  const lo = Math.min(...prices);
+  const hi = Math.max(...prices);
+  const range = hi - lo || 1;
+
+  for (let i = 0; i < count; i++) {
+    const bar = document.createElement('div');
+    bar.className = 'kline-bar ' + (i > 0 && prices[i] >= prices[i-1] ? 'up' : 'down');
+    const h = Math.max(4, (prices[i] - lo) / range * 100);
+    bar.style.height = h + '%';
+    klineEl.appendChild(bar);
+
+    const vbar = document.createElement('div');
+    vbar.className = 'vol-bar ' + (i > 0 && prices[i] >= prices[i-1] ? 'up' : 'down');
+    vbar.style.height = (Math.random() * 80 + 10) + '%';
+    volEl.appendChild(vbar);
+  }
+})();
+</script>
+</body>
+</html>

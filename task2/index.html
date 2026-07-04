@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>中际旭创(300308) — 量化技术分析系统</title>
+<script src="https://unpkg.com/lightweight-charts@3.8.0/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+:root{--bg:#f8f9fb;--card:#fff;--border:#e5e7eb;--text:#1a1a2e;--sub:#6b7280;--red:#dc2626;--green:#16a34a;--blue:#2563eb;--amber:#d97706;--purple:#7c3aed;--cyan:#0891b2}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;min-height:100vh}
+.topbar{background:#1a1a2e;color:#fff;padding:12px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;position:sticky;top:0;z-index:100}
+.topbar h1{font-size:20px;font-weight:700;white-space:nowrap}
+.topbar .code{font-size:13px;color:#94a3b8}
+.topbar .price{font-weight:700;font-size:18px}
+.topbar .chg{font-size:13px;font-weight:600;padding:2px 8px;border-radius:4px}
+.topbar .chg.up{background:var(--red);color:#fff}
+.topbar .chg.down{background:var(--green);color:#fff}
+.topbar .controls{display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.topbar select,.topbar button,.topbar input{padding:6px 12px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;font-size:13px;cursor:pointer}
+.topbar button.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+.topbar button:hover{opacity:.85}
+.upload-btn{padding:6px 14px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all .2s;text-decoration:none}
+.upload-btn.primary{background:var(--blue);border:1px solid var(--blue);color:#fff}
+.upload-btn.primary:hover{opacity:.85}
+.topbar input[type=date]{color-scheme:dark}
+.status-bar{background:var(--card);border-bottom:1px solid var(--border);padding:8px 24px;font-size:12px;color:var(--sub);display:flex;gap:16px;align-items:center}
+.status-bar .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:4px}
+.status-bar .dot.ok{background:var(--green)}
+.status-bar .dot.err{background:var(--red)}
+.status-bar .dot.load{background:var(--amber);animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.main{padding:16px 24px;display:grid;grid-template-columns:1fr 380px;gap:16px;max-width:1600px;margin:0 auto}
+@media(max-width:1200px){.main{grid-template-columns:1fr}}
+.panel{background:var(--card);border-radius:10px;border:1px solid var(--border);overflow:hidden}
+.panel-hd{padding:10px 16px;border-bottom:1px solid var(--border);font-size:13px;font-weight:600;display:flex;justify-content:space-between;align-items:center;background:#fafbfc}
+.panel-hd .params{display:flex;gap:6px;align-items:center}
+.panel-hd input[type=number]{width:48px;padding:3px 6px;border:1px solid var(--border);border-radius:4px;font-size:12px;text-align:center}
+.panel-hd button{font-size:11px;padding:3px 10px;border-radius:4px;border:1px solid var(--border);background:#fff;cursor:pointer}
+.panel-hd button:hover{background:#f0f4ff;border-color:var(--blue);color:var(--blue)}
+.panel-bd{position:relative;min-height:200px}
+.sidebar{display:flex;flex-direction:column;gap:16px}
+.summary-card{background:var(--card);border-radius:10px;border:1px solid var(--border);overflow:hidden}
+.summary-card .hd{background:linear-gradient(135deg,#1a1a2e,#1e3a5f);color:#fff;padding:16px;display:flex;justify-content:space-between;align-items:center}
+.summary-card .hd .signal{font-size:28px;font-weight:800;letter-spacing:1px}
+.summary-card .hd .signal.BUY{color:#ff6b6b}
+.summary-card .hd .signal.SELL{color:#4ade80}
+.summary-card .hd .signal.WAIT{color:#fbbf24}
+.summary-card .bd{padding:16px}
+.summary-card table{width:100%;font-size:12px;border-collapse:collapse}
+.summary-card td{padding:6px 8px;border-bottom:1px solid #f0f0f0}
+.summary-card td:first-child{color:var(--sub);width:80px}
+.summary-card td:last-child{font-weight:500;text-align:right}
+.tag{display:inline-block;padding:1px 6px;border-radius:3px;font-size:11px;font-weight:600}
+.tag.bull{background:#fee2e2;color:var(--red)}
+.tag.bear{background:#dcfce7;color:var(--green)}
+.tag.neutral{background:#fef3c7;color:var(--amber)}
+.tag.info{background:#e0e7ff;color:var(--blue)}
+.score-bar{display:flex;align-items:center;gap:8px;margin:4px 0}
+.score-bar .label{width:36px;font-size:11px;color:var(--sub);text-align:right}
+.score-bar .bar{flex:1;height:6px;background:#e5e7eb;border-radius:3px;overflow:hidden}
+.score-bar .fill{height:100%;border-radius:3px;transition:width .5s}
+.score-bar .val{font-size:11px;font-weight:600;width:28px}
+.btn{display:block;width:100%;padding:10px;border-radius:8px;border:none;font-size:13px;font-weight:600;cursor:pointer;text-align:center;margin-top:8px;transition:all .2s}
+.btn-primary{background:var(--blue);color:#fff}
+.btn-primary:hover{opacity:.9;transform:translateY(-1px)}
+.btn-outline{background:#fff;border:1px solid var(--border);color:var(--text)}
+.btn-outline:hover{border-color:var(--blue);color:var(--blue)}
+.error-box{background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:12px 16px;font-size:13px;color:#991b1b;margin:16px 0}
+.loading{display:flex;align-items:center;justify-content:center;padding:40px;color:var(--sub)}
+.spinner{width:24px;height:24px;border:3px solid #e5e7eb;border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite;margin-right:12px}
+@keyframes spin{to{transform:rotate(360deg)}}
+footer{padding:16px 24px;text-align:center;font-size:11px;color:var(--sub);border-top:1px solid var(--border);margin-top:32px}
+footer a{color:var(--blue)}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <h1>中际旭创 <span class="code">300308.SZ</span></h1>
+  </div>
+  <span class="price" id="last-price">--</span>
+  <span class="chg" id="last-chg">--</span>
+  <div class="controls">
+    <label class="upload-btn primary">
+      📁 上传CSV数据
+      <input type="file" id="file-input" accept=".csv" onchange="onFileSelected(event)" style="display:none">
+    </label>
+    <button onclick="loadSampleData()" style="padding:6px 14px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;font-size:13px;cursor:pointer">📊 加载示例数据</button>
+    <select id="range-preset" onchange="onRangeChange()">
+      <option value="all">📅 全部数据</option>
+      <option value="120">📅 近120日</option>
+      <option value="60">📅 近60日</option>
+      <option value="30">📅 近30日</option>
+      <option value="custom">📅 自定义</option>
+    </select>
+    <input type="date" id="date-start" style="display:none" onchange="onCustomDate()">
+    <input type="date" id="date-end" style="display:none" onchange="onCustomDate()">
+  </div>
+</div>
+
+<div class="status-bar">
+  <span><span class="dot" id="status-dot"></span> <span id="status-text">请上传CSV数据文件开始分析</span></span>
+  <span id="data-info"></span>
+</div>
+
+<div class="main">
+  <!-- 左侧：图表 -->
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <!-- K线主图 -->
+    <div class="panel">
+      <div class="panel-hd">
+        <span>📈 K线图 + 均线 + 布林带 + VWAP</span>
+        <div class="params">
+          <label title="布林带"><input type="checkbox" id="show-bb" checked onchange="redrawAll()"> 布林带</label>
+          <label title="VWAP"><input type="checkbox" id="show-vwap" checked onchange="redrawAll()"> VWAP</label>
+          <input type="number" id="bb-n" value="20" min="5" max="100" title="布林带周期" onchange="redrawAll()">
+          <input type="number" id="bb-k" value="2" min="1" max="4" step="0.5" title="布林带倍数" onchange="redrawAll()">
+          <button onclick="redrawAll()">重绘</button>
+        </div>
+      </div>
+      <div class="panel-bd" id="chart-main" style="height:420px"></div>
+    </div>
+    
+    <!-- 成交量 -->
+    <div class="panel">
+      <div class="panel-bd" id="chart-vol" style="height:100px"></div>
+    </div>
+    
+    <!-- 指标面板 2x2 -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="panel">
+        <div class="panel-hd">
+          <span>📊 RSI(14)</span>
+          <div class="params">
+            <input type="number" id="rsi-n" value="14" min="2" max="50" title="RSI周期">
+            <button onclick="redrawAll()">重算</button>
+          </div>
+        </div>
+        <div class="panel-bd" id="chart-rsi" style="height:180px"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-hd">
+          <span>📉 MACD(12,26,9)</span>
+          <div class="params">
+            <input type="number" id="macd-f" value="12" min="2" max="50" title="快线">
+            <input type="number" id="macd-s" value="26" min="5" max="100" title="慢线">
+            <input type="number" id="macd-sig" value="9" min="2" max="50" title="信号线">
+            <button onclick="redrawAll()">重算</button>
+          </div>
+        </div>
+        <div class="panel-bd" id="chart-macd" style="height:180px"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-hd">
+          <span>📐 ATR(14)</span>
+          <div class="params">
+            <input type="number" id="atr-n" value="14" min="2" max="50" title="ATR周期">
+            <button onclick="redrawAll()">重算</button>
+          </div>
+        </div>
+        <div class="panel-bd" id="chart-atr" style="height:180px"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-hd">
+          <span>📏 VWAP + 价格对比</span>
+        </div>
+        <div class="panel-bd" id="chart-vwap-sep" style="height:180px"></div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- 右侧：分析结论 -->
+  <div class="sidebar">
+    <!-- 综合信号 -->
+    <div class="summary-card" id="signal-card">
+      <div class="hd">
+        <div>
+          <div style="font-size:11px;color:#94a3b8;margin-bottom:2px">综合投资建议</div>
+          <div class="signal WAIT" id="signal-text">WAIT</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:11px;color:#94a3b8">综合评分</div>
+          <div style="font-size:32px;font-weight:800" id="score-total">--</div>
+        </div>
+      </div>
+      <div class="bd" id="signal-detail">
+        <div class="loading"><div class="spinner"></div>等待数据加载...</div>
+      </div>
+    </div>
+    
+    <!-- 关键指标 --> 
+    <div class="summary-card" id="key-metrics-card">
+      <div class="panel-hd">📋 关键指标信号</div>
+      <div class="bd" id="key-metrics">
+        <div class="loading"><div class="spinner"></div>计算中...</div>
+      </div>
+    </div>
+    
+    <!-- 投资策略 -->
+    <div class="summary-card" id="strategy-card">
+      <div class="panel-hd">🎯 投资策略建议</div>
+      <div class="bd" id="strategy-content">
+        <div class="loading"><div class="spinner"></div>分析中...</div>
+      </div>
+    </div>
+    
+    <!-- 风险提示 -->
+    <div class="summary-card" id="risk-card">
+      <div class="panel-hd">⚠️ 风险提示</div>
+      <div class="bd" id="risk-content">
+        <div class="loading"><div class="spinner"></div>评估中...</div>
+      </div>
+    </div>
+    
+    <!-- 报告下载 -->
+    <button class="btn btn-primary" onclick="downloadReport()" id="btn-download">📥 下载专业量化分析报告 (.md)</button>
+  </div>
+</div>
+
+<footer>
+  中际旭创(300308) 量化技术分析系统 | 手动上传CSV数据 | 仅供研究参考，不构成投资建议
+</footer>
+
+<script>
+// ===================== 全局状态 =====================
+let rawData = [];
+let indicators = {};
+let charts = {};
+let fullData = [];
+let currentRange = 'all';
+let totalScore = 50;
+
+// ===================== 数据获取 — 手动上传 CSV =====================
+function onFileSelected(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  
+  updateStatus('loading', '正在解析CSV文件...');
+  
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    parseCSVText(e.target.result);
+  };
+  reader.readAsText(file);
+}
+
+function loadSampleData() {
+  updateStatus('loading', '正在加载示例数据...');
+  fetch('data/300308_clean_daily.csv')
+    .then(r => { if (!r.ok) throw new Error('示例数据文件不存在'); return r.text(); })
+    .then(text => parseCSVText(text))
+    .catch(err => {
+      updateStatus('err', '加载示例数据失败', err.message);
+    });
+}
+
+function parseCSVText(text) {
+  try {
+    const lines = text.trim().split('\n');
+    if (lines.length < 2) throw new Error('CSV 文件为空或只有标题行');
+    
+    // 解析标题行，自动识别列名
+    const header = parseCSVLine(lines[0]);
+    const colMap = {};
+    for (let i = 0; i < header.length; i++) {
+      const h = header[i].toLowerCase().trim().replace(/\ufeff/g, '');
+      if (h.includes('date') || h.includes('trade_date') || h.includes('日期')) colMap.date = i;
+      else if (h === 'open' || h.includes('开盘')) colMap.open = i;
+      else if (h === 'high' || h.includes('最高')) colMap.high = i;
+      else if (h === 'low' || h.includes('最低')) colMap.low = i;
+      else if (h === 'close' || h.includes('收盘')) colMap.close = i;
+      else if (h === 'vol' || h.includes('volume') || h.includes('成交量')) colMap.vol = i;
+      else if (h === 'amount' || h.includes('成交额')) colMap.amount = i;
+      else if (h === 'pct_chg' || h.includes('涨跌幅')) colMap.pct_chg = i;
+      else if (h === 'change' || h.includes('涨跌额')) colMap.change = i;
+    }
+    
+    // 验证必要列
+    const required = ['date','open','high','low','close','vol','amount'];
+    const missing = required.filter(k => colMap[k] === undefined);
+    if (missing.length > 2) throw new Error(`CSV 缺少必要列: ${missing.join(', ')}。需要至少包含: date,open,high,low,close,vol`);
+
+    fullData = [];
+    for (let i = 1; i < lines.length; i++) {
+      const vals = parseCSVLine(lines[i]);
+      if (vals.length < 5) continue;
+      
+      const date = (colMap.date !== undefined ? vals[colMap.date] : '').replace(/-/g, '');
+      if (!date || date.length !== 8) continue;
+      
+      fullData.push({
+        date: date,
+        open: parseFloat(vals[colMap.open] || 0),
+        high: parseFloat(vals[colMap.high] || 0),
+        low: parseFloat(vals[colMap.low] || 0),
+        close: parseFloat(vals[colMap.close] || 0),
+        vol: parseFloat(vals[colMap.vol] || 0),
+        amount: parseFloat(vals[colMap.amount] || 0),
+        pct_chg: parseFloat(vals[colMap.pct_chg] || 0),
+        change: parseFloat(vals[colMap.change] || 0),
+      });
+    }
+    
+    fullData.sort((a, b) => a.date.localeCompare(b.date));
+    
+    if (fullData.length === 0) throw new Error('没有解析到有效数据行，请检查CSV格式');
+    
+    // 自动设置日期范围
+    const ds = fullData[0].date, de = fullData[fullData.length - 1].date;
+    const fmt = d => d.slice(0,4) + '-' + d.slice(4,6) + '-' + d.slice(6,8);
+    document.getElementById('date-start').value = fmt(ds);
+    document.getElementById('date-end').value = fmt(de);
+    
+    applyTimeRange();
+  } catch (err) {
+    updateStatus('err', 'CSV解析失败', err.message);
+    document.getElementById('signal-detail').innerHTML = 
+      `<div class="error-box">⚠️ ${err.message}<br><small>支持的格式: date/open/high/low/close/vol/amount 列（支持中文列名）</small></div>`;
+  }
+}
+
+function parseCSVLine(line) {
+  const result = [];
+  let current = '', inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '"') { inQuotes = !inQuotes; }
+    else if (c === ',' && !inQuotes) { result.push(current.trim()); current = ''; }
+    else { current += c; }
+  }
+  result.push(current.trim());
+  return result;
+}
+
+function applyTimeRange() {
+  if (fullData.length === 0) return;
+  
+  const start = document.getElementById('date-start').value.replace(/-/g, '');
+  const end = document.getElementById('date-end').value.replace(/-/g, '');
+  
+  rawData = fullData.filter(d => {
+    if (start && d.date < start) return false;
+    if (end && d.date > end) return false;
+    return true;
+  });
+  
+  if (rawData.length === 0) {
+    updateStatus('err', '所选时间范围内无数据', 
+      `全量数据: ${fullData[0].date} ~ ${fullData[fullData.length-1].date}`);
+    return;
+  }
+  
+  updateStatus('ok', '数据加载完成',
+    `${rawData.length} 条记录 (${rawData[0].date} ~ ${rawData[rawData.length-1].date}) | 全量: ${fullData.length} 条`);
+  
+  calculateAll();
+  redrawAll();
+  updateSummary();
+}
+
+function updateStatus(state, text, info) {
+  const dot = document.getElementById('status-dot');
+  dot.className = 'dot ' + (state === 'ok' ? 'ok' : state === 'err' ? 'err' : 'load');
+  document.getElementById('status-text').textContent = text;
+  if (info) document.getElementById('data-info').textContent = info;
+}
+
+// ===================== 指标计算 =====================
+function ema(data, period) {
+  const k = 2 / (period + 1);
+  const result = new Array(data.length).fill(null);
+  let sum = 0;
+  for (let i = 0; i < period && i < data.length; i++) sum += data[i];
+  result[period - 1] = sum / period;
+  for (let i = period; i < data.length; i++) {
+    result[i] = data[i] * k + result[i - 1] * (1 - k);
+  }
+  return result;
+}
+
+function sma(data, period) {
+  const result = new Array(data.length).fill(null);
+  let sum = 0;
+  for (let i = 0; i < data.length; i++) {
+    sum += data[i];
+    if (i >= period) sum -= data[i - period];
+    if (i >= period - 1) result[i] = sum / period;
+  }
+  return result;
+}
+
+function wilderSmooth(data, period) {
+  const result = new Array(data.length).fill(null);
+  let sum = 0;
+  for (let i = 0; i < period && i < data.length; i++) sum += data[i];
+  if (data.length >= period) result[period - 1] = sum / period;
+  for (let i = period; i < data.length; i++) {
+    result[i] = (result[i - 1] * (period - 1) + data[i]) / period;
+  }
+  return result;
+}
+
+function calculateAll() {
+  const closes = rawData.map(d => d.close);
+  const highs = rawData.map(d => d.high);
+  const lows = rawData.map(d => d.low);
+  const vols = rawData.map(d => d.vol);
+  const amounts = rawData.map(d => d.amount);
+  
+  // RSI
+  const rsiN = +document.getElementById('rsi-n').value || 14;
+  const rsi = new Array(rawData.length).fill(null);
+  if (rawData.length > rsiN) {
+    const upAvg = [], downAvg = [];
+    let upSum = 0, downSum = 0;
+    for (let i = 1; i <= rsiN; i++) {
+      const d = closes[i] - closes[i - 1];
+      if (d > 0) upSum += d; else downSum -= d;
+    }
+    upAvg[rsiN] = upSum / rsiN;
+    downAvg[rsiN] = downSum / rsiN;
+    rsi[rsiN] = 100 - 100 / (1 + upAvg[rsiN] / (downAvg[rsiN] || 0.0001));
+    for (let i = rsiN + 1; i < rawData.length; i++) {
+      const d = closes[i] - closes[i - 1];
+      upAvg[i] = (upAvg[i - 1] * (rsiN - 1) + (d > 0 ? d : 0)) / rsiN;
+      downAvg[i] = (downAvg[i - 1] * (rsiN - 1) + (d < 0 ? -d : 0)) / rsiN;
+      rsi[i] = 100 - 100 / (1 + upAvg[i] / (downAvg[i] || 0.0001));
+    }
+  }
+  
+  // MACD
+  const macdF = +document.getElementById('macd-f').value || 12;
+  const macdS = +document.getElementById('macd-s').value || 26;
+  const macdSig = +document.getElementById('macd-sig').value || 9;
+  const emaF = ema(closes, macdF);
+  const emaS = ema(closes, macdS);
+  const dif = rawData.map((_, i) => emaF[i] !== null && emaS[i] !== null ? emaF[i] - emaS[i] : null);
+  const dea = new Array(rawData.length).fill(null);
+  // DEA = EMA of DIF
+  const validDif = [];
+  const validIdx = [];
+  dif.forEach((v, i) => { if (v !== null) { validDif.push(v); validIdx.push(i); } });
+  const emaDea = ema(validDif, macdSig);
+  emaDea.forEach((v, j) => { if (v !== null) dea[validIdx[j]] = v; });
+  const macdHist = rawData.map((_, i) => dif[i] !== null && dea[i] !== null ? (dif[i] - dea[i]) * 2 : null);
+  
+  // 布林带
+  const bbN = +document.getElementById('bb-n').value || 20;
+  const bbK = +document.getElementById('bb-k').value || 2;
+  const maBB = sma(closes, bbN);
+  const bbUpper = new Array(rawData.length).fill(null);
+  const bbLower = new Array(rawData.length).fill(null);
+  const bbPctB = new Array(rawData.length).fill(null);
+  const bbWidth = new Array(rawData.length).fill(null);
+  for (let i = bbN - 1; i < rawData.length; i++) {
+    let sumSq = 0;
+    for (let j = i - bbN + 1; j <= i; j++) sumSq += Math.pow(closes[j] - maBB[i], 2);
+    const std = Math.sqrt(sumSq / bbN);
+    bbUpper[i] = maBB[i] + bbK * std;
+    bbLower[i] = maBB[i] - bbK * std;
+    bbPctB[i] = (closes[i] - bbLower[i]) / (bbUpper[i] - bbLower[i] || 0.0001);
+    bbWidth[i] = (bbUpper[i] - bbLower[i]) / maBB[i];
+  }
+  
+  // ATR
+  const atrN = +document.getElementById('atr-n').value || 14;
+  const tr = new Array(rawData.length).fill(null);
+  tr[0] = highs[0] - lows[0];
+  for (let i = 1; i < rawData.length; i++) {
+    tr[i] = Math.max(
+      highs[i] - lows[i],
+      Math.abs(highs[i] - closes[i - 1]),
+      Math.abs(lows[i] - closes[i - 1])
+    );
+  }
+  const atr = wilderSmooth(tr, atrN);
+  
+  // VWAP (全周期累计)
+  const vwap = new Array(rawData.length).fill(null);
+  let cumPV = 0, cumV = 0;
+  for (let i = 0; i < rawData.length; i++) {
+    const tp = (highs[i] + lows[i] + closes[i]) / 3;
+    cumPV += tp * vols[i];
+    cumV += vols[i];
+    vwap[i] = cumPV / (cumV || 1);
+  }
+  
+  // 均线
+  const ma5 = sma(closes, 5);
+  const ma10 = sma(closes, 10);
+  const ma20 = sma(closes, 20);
+  const ma60 = sma(closes, 60);
+  
+  indicators = { rsi, rsiN, dif, dea, macdHist, macdF, macdS, macdSig,
+    maBB, bbUpper, bbLower, bbPctB, bbWidth, bbN, bbK,
+    atr, atrN, tr, vwap, ma5, ma10, ma20, ma60 };
+}
+
+// ===================== 图表绘制 =====================
+function destroyCharts() {
+  Object.keys(charts).forEach(id => {
+    try { charts[id].remove(); } catch(e) {}
+    delete charts[id];
+  });
+}
+
+function redrawAll() {
+  calculateAll();
+  destroyCharts();
+  // 每个图表独立 try-catch，防止单个出错阻断其余
+  const drawFns = [drawMainChart, drawVolumeChart, drawRSI, drawMACD, drawATR, drawVWAPSep];
+  drawFns.forEach(fn => {
+    try { fn(); } catch(e) { console.warn(fn.name + ' failed:', e); }
+  });
+  try { updateSummary(); } catch(e) { console.warn('updateSummary failed:', e); }
+}
+
+function makeTime(d) {
+  // v3 使用 YYYY-MM-DD 字符串格式
+  const s = d.date.toString().replace(/-/g, '').replace(/\//g, '').trim();
+  if (s.length !== 8 || isNaN(+s)) return null;
+  return s.slice(0,4) + '-' + s.slice(4,6) + '-' + s.slice(6,8);
+}
+
+function getChart(containerId) {
+  const el = document.getElementById(containerId);
+  if (!el) return null;
+  el.innerHTML = '';
+  const w = el.clientWidth || el.offsetWidth || 300;
+  const h = el.clientHeight || el.offsetHeight || 180;
+  const chart = LightweightCharts.createChart(el, {
+    width: w,
+    height: h,
+    layout: { backgroundColor: '#ffffff', textColor: '#333' },
+    grid: { vertLines: { color: '#f0f0f0' }, horzLines: { color: '#f0f0f0' } },
+    crosshair: { mode: 1 },
+    rightPriceScale: { borderColor: '#e0e0e0' },
+    timeScale: { borderColor: '#e0e0e0', timeVisible: true }
+  });
+  charts[containerId] = chart;
+  return chart;
+}
+
+function drawMainChart() {
+  const chart = getChart('chart-main');
+  if (!chart || rawData.length === 0) return;
+  
+  const candleData = rawData.map(d => ({
+    time: makeTime(d), open: d.open, high: d.high, low: d.low, close: d.close
+  }));
+  
+  const cs = chart.addCandlestickSeries({
+    upColor: '#dc2626', downColor: '#16a34a',
+    borderUpColor: '#dc2626', borderDownColor: '#16a34a',
+    wickUpColor: '#dc2626', wickDownColor: '#16a34a'
+  });
+  cs.setData(candleData);
+  
+  // 均线
+  const maColors = { ma5: '#f59e0b', ma10: '#8b5cf6', ma20: '#3b82f6', ma60: '#ef4444' };
+  Object.entries(maColors).forEach(([key, color]) => {
+    const arr = indicators[key];
+    if (!arr) return;
+    const data = rawData.map((d, i) => arr[i] !== null && arr[i] !== undefined ? { time: makeTime(d), value: +arr[i].toFixed(2) } : null).filter(item => item !== null);
+    if (data.length > 0) {
+      const ls = chart.addLineSeries({ color, lineWidth: 1, priceLineVisible: false });
+      ls.setData(data);
+    }
+  });
+  
+  // 布林带
+  if (document.getElementById('show-bb').checked) {
+    ['bbUpper', 'bbLower'].forEach(k => {
+      const data = rawData.map((d, i) => indicators[k][i] !== null ? { time: makeTime(d), value: +indicators[k][i].toFixed(2) } : null).filter(item => item !== null);
+      if (data.length > 0) {
+        const ls = chart.addLineSeries({ color: '#93c5fd', lineWidth: 1, lineStyle: 2, priceLineVisible: false });
+        ls.setData(data);
+      }
+    });
+    // 中轨
+    const mbData = rawData.map((d, i) => indicators.maBB[i] !== null ? { time: makeTime(d), value: +indicators.maBB[i].toFixed(2) } : null).filter(item => item !== null);
+    if (mbData.length > 0) {
+      const ls = chart.addLineSeries({ color: '#60a5fa', lineWidth: 1, priceLineVisible: false });
+      ls.setData(mbData);
+    }
+  }
+  
+  // VWAP
+  if (document.getElementById('show-vwap').checked) {
+    const vData = rawData.map((d, i) => indicators.vwap[i] !== null ? { time: makeTime(d), value: +indicators.vwap[i].toFixed(2) } : null).filter(item => item !== null);
+    if (vData.length > 0) {
+      const ls = chart.addLineSeries({ color: '#f97316', lineWidth: 2, priceLineVisible: false, lineStyle: 2 });
+      ls.setData(vData);
+    }
+  }
+  
+  requestAnimationFrame(() => chart.timeScale().fitContent());
+}
+
+function drawVolumeChart() {
+  const chart = getChart('chart-vol');
+  if (!chart || rawData.length === 0) return;
+  
+  const volData = rawData.map((d, i) => ({
+    time: makeTime(d),
+    value: d.vol,
+    color: d.close >= (rawData[i - 1]?.close || d.open) ? 'rgba(220,38,38,0.5)' : 'rgba(22,163,74,0.5)'
+  }));
+  
+  const hs = chart.addHistogramSeries({ priceFormat: { type: 'volume' } });
+  hs.setData(volData);
+  requestAnimationFrame(() => chart.timeScale().fitContent());
+}
+
+function drawRSI() {
+  const chart = getChart('chart-rsi');
+  if (!chart || rawData.length === 0) return;
+  
+  const data = rawData.map((d, i) => indicators.rsi[i] !== null ? { time: makeTime(d), value: +indicators.rsi[i].toFixed(2) } : null).filter(item => item !== null);
+  if (data.length > 0) {
+    const ls = chart.addLineSeries({ color: '#7c3aed', lineWidth: 2, priceLineVisible: false });
+    ls.setData(data);
+  }
+  
+  // 超买超卖线
+  [{v:70,c:'#dc2626'},{v:30,c:'#16a34a'},{v:50,c:'#94a3b8'}].forEach(({v,c}) => {
+    const hl = chart.addLineSeries({ color: c, lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false });
+    hl.setData(rawData.map(d => ({ time: makeTime(d), value: v })));
+  });
+  
+  requestAnimationFrame(() => chart.timeScale().fitContent());
+}
+
+function drawMACD() {
+  const chart = getChart('chart-macd');
+  if (!chart || rawData.length === 0) return;
+  
+  const difData = rawData.map((d, i) => indicators.dif[i] !== null ? { time: makeTime(d), value: +indicators.dif[i].toFixed(2) } : null).filter(item => item !== null);
+  const deaData = rawData.map((d, i) => indicators.dea[i] !== null ? { time: makeTime(d), value: +indicators.dea[i].toFixed(2) } : null).filter(item => item !== null);
+  const histData = rawData.map((d, i) => indicators.macdHist[i] !== null ? {
+    time: makeTime(d), value: +indicators.macdHist[i].toFixed(2),
+    color: indicators.macdHist[i] >= 0 ? 'rgba(220,38,38,0.6)' : 'rgba(22,163,74,0.6)'
+  } : null).filter(item => item !== null);
+  
+  if (histData.length > 0) { const hs = chart.addHistogramSeries({}); hs.setData(histData); }
+  if (difData.length > 0) { const ls = chart.addLineSeries({ color: '#2563eb', lineWidth: 1, priceLineVisible: false }); ls.setData(difData); }
+  if (deaData.length > 0) { const ls = chart.addLineSeries({ color: '#f59e0b', lineWidth: 1, priceLineVisible: false }); ls.setData(deaData); }
+  
+  requestAnimationFrame(() => chart.timeScale().fitContent());
+}
+
+function drawATR() {
+  const chart = getChart('chart-atr');
+  if (!chart || rawData.length === 0) return;
+  
+  const data = rawData.map((d, i) => indicators.atr[i] !== null ? { time: makeTime(d), value: +indicators.atr[i].toFixed(2) } : null).filter(item => item !== null);
+  if (data.length > 0) {
+    const ls = chart.addLineSeries({ color: '#0891b2', lineWidth: 2, priceLineVisible: false });
+    ls.setData(data);
+  }
+  requestAnimationFrame(() => chart.timeScale().fitContent());
+}
+
+function drawVWAPSep() {
+  const chart = getChart('chart-vwap-sep');
+  if (!chart || rawData.length === 0) return;
+  
+  const closeData = rawData.map(d => ({ time: makeTime(d), value: d.close }));
+  const vwapData = rawData.map((d, i) => indicators.vwap[i] !== null ? { time: makeTime(d), value: +indicators.vwap[i].toFixed(2) } : null).filter(item => item !== null);
+  
+  if (closeData.length > 0) { const ls = chart.addLineSeries({ color: '#2563eb', lineWidth: 1, priceLineVisible: false }); ls.setData(closeData); }
+  if (vwapData.length > 0) { const ls = chart.addLineSeries({ color: '#f97316', lineWidth: 2, priceLineVisible: false }); ls.setData(vwapData); }
+  
+  requestAnimationFrame(() => chart.timeScale().fitContent());
+}
+
+// ===================== 分析总结 =====================
+function updateSummary() {
+  if (rawData.length === 0) return;
+  
+  const n = rawData.length;
+  const last = rawData[n - 1];
+  const closes = rawData.map(d => d.close);
+  
+  // 更新顶栏
+  document.getElementById('last-price').textContent = '¥' + last.close.toFixed(2);
+  const chgEl = document.getElementById('last-chg');
+  const chg = last.pct_chg || 0;
+  chgEl.textContent = (chg >= 0 ? '+' : '') + chg.toFixed(2) + '%';
+  chgEl.className = 'chg ' + (chg >= 0 ? 'up' : 'down');
+  
+  // === 信号汇总 ===
+  const latest = {
+    rsi: indicators.rsi[n - 1],
+    dif: indicators.dif[n - 1],
+    dea: indicators.dea[n - 1],
+    macdHist: indicators.macdHist[n - 1],
+    bbPctB: indicators.bbPctB[n - 1],
+    bbWidth: indicators.bbWidth[n - 1],
+    atr: indicators.atr[n - 1],
+    vwap: indicators.vwap[n - 1],
+    close: last.close,
+    ma5: indicators.ma5[n - 1],
+    ma10: indicators.ma10[n - 1],
+    ma20: indicators.ma20[n - 1],
+    ma60: indicators.ma60[n - 1],
+  };
+  
+  // 各维度评分 (0-100, >50偏多)
+  let trendScore = 50, momentumScore = 50, riskScore = 50, volumeScore = 50;
+  
+  // 趋势分: 均线排列 + MACD
+  if (latest.ma5 && latest.ma10 && latest.ma20 && latest.ma60) {
+    if (latest.ma5 > latest.ma10 && latest.ma10 > latest.ma20 && latest.ma20 > latest.ma60) trendScore = 90;
+    else if (latest.ma5 > latest.ma20 && latest.ma20 > latest.ma60) trendScore = 75;
+    else if (latest.ma20 > latest.ma60 && latest.close > latest.ma20) trendScore = 60;
+    else if (latest.close < latest.ma60) trendScore = 20;
+    else if (latest.close < latest.ma20) trendScore = 35;
+    else trendScore = 50;
+  }
+  if (latest.dif !== null && latest.dea !== null) {
+    if (latest.dif > latest.dea && latest.dif > 0) trendScore = Math.max(trendScore, 70);
+    if (latest.dif < latest.dea && latest.dif < 0) trendScore = Math.min(trendScore, 30);
+  }
+  
+  // 动量分: RSI
+  if (latest.rsi !== null) {
+    if (latest.rsi > 70) momentumScore = 85;
+    else if (latest.rsi > 60) momentumScore = 70;
+    else if (latest.rsi > 50) momentumScore = 55;
+    else if (latest.rsi > 40) momentumScore = 45;
+    else if (latest.rsi > 30) momentumScore = 30;
+    else momentumScore = 15;
+  }
+  
+  // 风险分: 布林带 + ATR波动率
+  if (latest.bbPctB !== null) {
+    if (latest.bbPctB > 0.8) riskScore = 30; // 触及上轨, 短期风险高
+    else if (latest.bbPctB > 0.5) riskScore = 55;
+    else if (latest.bbPctB > 0.2) riskScore = 65;
+    else riskScore = 40;
+  }
+  // ATR趋势
+  if (latest.atr !== null) {
+    const atrArr = indicators.atr.filter(v => v !== null);
+    const atrAvg = atrArr.reduce((a, b) => a + b, 0) / atrArr.length;
+    if (latest.atr > atrAvg * 1.5) riskScore = Math.min(riskScore, 30); // 高波动
+  }
+  
+  // 量价分
+  if (latest.vwap) {
+    if (latest.close > latest.vwap * 1.05) volumeScore = 75;
+    else if (latest.close > latest.vwap) volumeScore = 60;
+    else if (latest.close > latest.vwap * 0.95) volumeScore = 45;
+    else volumeScore = 30;
+  }
+  
+  const totalScore = Math.round((trendScore + momentumScore + riskScore + volumeScore) / 4);
+  
+  // 信号判断
+  let signal, signalClass;
+  if (totalScore >= 65) { signal = 'BUY'; signalClass = 'BUY'; }
+  else if (totalScore <= 35) { signal = 'SELL'; signalClass = 'SELL'; }
+  else { signal = 'WAIT'; signalClass = 'WAIT'; }
+  
+  document.getElementById('signal-text').textContent = signal;
+  document.getElementById('signal-text').className = 'signal ' + signalClass;
+  document.getElementById('score-total').textContent = totalScore;
+  
+  // 信号详情
+  document.getElementById('signal-detail').innerHTML = `
+    <div style="margin-bottom:8px;font-size:13px;font-weight:600">四维评分</div>
+    ${scoreRow('趋势', trendScore)}${scoreRow('动量', momentumScore)}${scoreRow('风险', riskScore)}${scoreRow('量价', volumeScore)}
+    <div style="margin-top:8px;font-size:11px;color:var(--sub)">注: 综合评分 = 四维均值，>65偏多/BUY，<35偏空/SELL</div>
+  `;
+  
+  // 关键指标
+  document.getElementById('key-metrics').innerHTML = `
+    <table>
+      <tr><td>最新收盘</td><td style="font-size:16px;font-weight:700">¥${latest.close.toFixed(2)}</td></tr>
+      <tr><td>RSI(${indicators.rsiN})</td><td>${latest.rsi?.toFixed(1) || 'N/A'} ${tagRSI(latest.rsi)}</td></tr>
+      <tr><td>MACD DIF</td><td>${latest.dif?.toFixed(2) || 'N/A'} ${latest.dif > 0 ? tag('bull','偏多') : tag('bear','偏空')}</td></tr>
+      <tr><td>MACD 信号</td><td>${latest.dif !== null && latest.dea !== null ? (latest.dif > latest.dea ? tag('bull','金叉区域') : tag('bear','死叉区域')) : 'N/A'}</td></tr>
+      <tr><td>布林 %B</td><td>${latest.bbPctB?.toFixed(2) || 'N/A'} ${bbSignal(latest.bbPctB)}</td></tr>
+      <tr><td>布林带宽</td><td>${latest.bbWidth !== null ? (latest.bbWidth * 100).toFixed(2) : 'N/A'}%</td></tr>
+      <tr><td>ATR(${indicators.atrN})</td><td>${latest.atr?.toFixed(2) || 'N/A'}</td></tr>
+      <tr><td>VWAP</td><td>¥${latest.vwap?.toFixed(2) || 'N/A'} ${latest.close > latest.vwap ? tag('bull','高于') : tag('bear','低于')}</td></tr>
+      <tr><td>MA5</td><td>¥${latest.ma5?.toFixed(2) || 'N/A'} ${latest.close > latest.ma5 ? tag('bull','↑') : tag('bear','↓')}</td></tr>
+      <tr><td>MA20</td><td>¥${latest.ma20?.toFixed(2) || 'N/A'}</td></tr>
+      <tr><td>MA60</td><td>¥${latest.ma60?.toFixed(2) || 'N/A'}</td></tr>
+    </table>
+  `;
+  
+  // 投资策略
+  const atrStop = latest.atr ? latest.atr * 2 : last.close * 0.05;
+  const entryPrice = signal === 'BUY' ? (latest.ma20 || last.close) : (signal === 'SELL' ? last.close : null);
+  const stopLoss = signal === 'BUY' ? +(last.close - atrStop).toFixed(2) : null;
+  const position = signal === 'BUY' ? '30-50%' : signal === 'SELL' ? '0-10%' : '10-20%';
+  
+  document.getElementById('strategy-content').innerHTML = `
+    <table>
+      <tr><td>方向判断</td><td><strong>${signal === 'BUY' ? '偏多 ⬆' : signal === 'SELL' ? '偏空 ⬇' : '观望 ↔'}</strong></td></tr>
+      <tr><td>建议入场价</td><td>${entryPrice ? '¥' + entryPrice.toFixed(2) : '--'}</td></tr>
+      <tr><td>动态止损</td><td>${stopLoss ? '¥' + stopLoss + ' (2×ATR)' : '--'}</td></tr>
+      <tr><td>仓位建议</td><td>${position}</td></tr>
+      <tr><td>短期支撑</td><td>¥${(latest.ma20 || last.close * 0.95).toFixed(2)} (MA20)</td></tr>
+      <tr><td>中期支撑</td><td>¥${(latest.ma60 || last.close * 0.88).toFixed(2)} (MA60)</td></tr>
+      <tr><td>短期阻力</td><td>¥${(indicators.bbUpper[n-1] || last.close * 1.08).toFixed(2)} (布林上轨)</td></tr>
+      <tr><td style="font-size:11px;color:var(--sub)" colspan="2">⚠ 以上建议基于技术指标综合分析，不构成投资建议</td></tr>
+    </table>
+  `;
+  
+  // 风险提示
+  const risks = [];
+  if (latest.rsi > 70) risks.push('RSI超买(>' + latest.rsi.toFixed(1) + ')，短期回调风险');
+  if (latest.rsi < 30) risks.push('RSI超卖(<' + latest.rsi.toFixed(1) + ')，但下跌趋势可能延续');
+  if (latest.atr) {
+    const atrArr = indicators.atr.filter(v => v !== null);
+    const atrAvg = atrArr.reduce((a, b) => a + b, 0) / atrArr.length;
+    if (latest.atr > atrAvg * 1.5) risks.push('ATR显著高于均值，当前波动率较大');
+  }
+  if (latest.bbPctB > 0.95) risks.push('价格触及布林上轨，短期可能超涨');
+  if (latest.bbPctB < 0.05) risks.push('价格触及布林下轨，短期超跌但方向不明');
+  if (latest.bbWidth) {
+    const bwArr = indicators.bbWidth.filter(v => v !== null);
+    const bwMin = Math.min(...bwArr.slice(-60));
+    if (latest.bbWidth < bwMin * 1.1) risks.push('布林带收窄，警惕变盘');
+  }
+  if (latest.dif !== null && latest.dea !== null && Math.abs(latest.dif - latest.dea) < 0.02 * last.close) {
+    risks.push('MACD DIF与DEA接近交叉，关注方向选择');
+  }
+  // 回撤
+  const max60 = Math.max(...closes.slice(-60));
+  const drawdown = (max60 - last.close) / max60 * 100;
+  if (drawdown > 15) risks.push(`近60日最大回撤${drawdown.toFixed(1)}%，高位回落风险较大`);
+  
+  if (risks.length === 0) risks.push('当前未检测到显著技术风险信号');
+  
+  document.getElementById('risk-content').innerHTML = `
+    <div style="font-size:12px;line-height:1.8">
+      ${risks.map(r => `<div style="padding:3px 0">• ${r}</div>`).join('')}
+    </div>
+  `;
+}
+
+function scoreRow(label, score) {
+  const color = score >= 65 ? 'var(--red)' : score <= 35 ? 'var(--green)' : 'var(--amber)';
+  return `<div class="score-bar"><span class="label">${label}</span><div class="bar"><div class="fill" style="width:${score}%;background:${color}"></div></div><span class="val" style="color:${color}">${score}</span></div>`;
+}
+
+function tagRSI(v) {
+  if (v === null) return tag('neutral', 'N/A');
+  if (v > 70) return tag('bull', '超买');
+  if (v > 50) return tag('bull', '偏强');
+  if (v > 30) return tag('bear', '偏弱');
+  return tag('bear', '超卖');
+}
+
+function bbSignal(v) {
+  if (v === null) return tag('neutral', 'N/A');
+  if (v > 0.8) return tag('bull', '上轨区域');
+  if (v > 0.5) return tag('neutral', '中轨上方');
+  if (v > 0.2) return tag('neutral', '中轨下方');
+  return tag('bear', '下轨区域');
+}
+
+function tag(cls, text) { return `<span class="tag ${cls}">${text}</span>`; }
+
+// ===================== 报告下载 =====================
+function downloadReport() {
+  if (rawData.length === 0) { alert('请先加载数据'); return; }
+  
+  const n = rawData.length;
+  const last = rawData[n - 1];
+  const closes = rawData.map(d => d.close);
+  const returns = [];
+  for (let i = 1; i < n; i++) returns.push(Math.log(closes[i] / closes[i - 1]));
+  
+  // 统计量
+  const meanRet = returns.reduce((a, b) => a + b, 0) / returns.length;
+  const stdRet = Math.sqrt(returns.reduce((s, r) => s + Math.pow(r - meanRet, 2), 0) / returns.length);
+  const sharpe = meanRet / (stdRet || 0.0001) * Math.sqrt(252);
+  
+  let peak = closes[0], maxDD = 0;
+  closes.forEach(c => { if (c > peak) peak = c; const dd = (peak - c) / peak; if (dd > maxDD) maxDD = dd; });
+  
+  const wins = returns.filter(r => r > 0).length;
+  const winRate = (wins / returns.length * 100).toFixed(1);
+  
+  const latest = {
+    rsi: indicators.rsi[n - 1], dif: indicators.dif[n - 1], dea: indicators.dea[n - 1],
+    bbPctB: indicators.bbPctB[n - 1], bbWidth: indicators.bbWidth[n - 1],
+    atr: indicators.atr[n - 1], vwap: indicators.vwap[n - 1],
+    close: last.close, ma5: indicators.ma5[n - 1], ma10: indicators.ma10[n - 1],
+    ma20: indicators.ma20[n - 1], ma60: indicators.ma60[n - 1]
+  };
+  
+  let signal = 'WAIT', direction = '观望';
+  if (totalScore >= 65) { signal = 'BUY'; direction = '偏多'; }
+  else if (totalScore <= 35) { signal = 'SELL'; direction = '偏空'; }
+  
+  const report = `# 中际旭创(300308.SZ) 量化技术分析报告
+
+> 生成时间: ${new Date().toLocaleString('zh-CN')}
+> 数据范围: ${rawData[0].date} ~ ${last.date} (共${n}个交易日)
+> 免责声明: 本报告仅供研究参考，不构成任何投资建议
+
+---
+
+## 一、市场概况
+
+| 指标 | 数值 |
+|------|------|
+| 最新收盘价 | ¥${last.close.toFixed(2)} |
+| 区间最高价 | ¥${Math.max(...rawData.map(d => d.high)).toFixed(2)} |
+| 区间最低价 | ¥${Math.min(...rawData.map(d => d.low)).toFixed(2)} |
+| 区间涨幅 | ${((last.close / closes[0] - 1) * 100).toFixed(2)}% |
+| 年化波动率 | ${(stdRet * Math.sqrt(252) * 100).toFixed(2)}% |
+| 夏普比率 | ${sharpe.toFixed(2)} |
+| 最大回撤 | ${(maxDD * 100).toFixed(2)}% |
+| 日胜率 | ${winRate}% |
+| 日均成交量 | ${(rawData.reduce((s, d) => s + d.vol, 0) / n / 10000).toFixed(0)}万手 |
+
+---
+
+## 二、技术指标分析
+
+### 2.1 RSI(${indicators.rsiN})
+- 最新值: **${latest.rsi?.toFixed(1) || 'N/A'}**
+- 状态: ${latest.rsi > 70 ? '超买区域(>70)，短期可能回调' : latest.rsi > 50 ? '偏强区域(50-70)，多头占优' : latest.rsi > 30 ? '偏弱区域(30-50)，空头占优' : '超卖区域(<30)，短期可能反弹'}
+- 信号强度: ${latest.rsi > 60 ? '偏多' : latest.rsi < 40 ? '偏空' : '中性'}
+
+### 2.2 MACD(${indicators.macdF},${indicators.macdS},${indicators.macdSig})
+- DIF: **${latest.dif?.toFixed(2) || 'N/A'}**
+- DEA: **${latest.dea?.toFixed(2) || 'N/A'}**
+- 柱状图: **${indicators.macdHist[n-1] !== null ? indicators.macdHist[n-1].toFixed(2) : 'N/A'}**
+- 状态: ${latest.dif > latest.dea ? '金叉区域，多头信号' : '死叉区域，空头信号'}
+- 零轴位置: ${latest.dif > 0 ? '零轴上方，中长期偏多' : '零轴下方，中长期偏空'}
+
+### 2.3 布林带(${indicators.bbN},${indicators.bbK}σ)
+- %B: **${latest.bbPctB?.toFixed(2) || 'N/A'}**
+- 带宽: **${latest.bbWidth !== null ? (latest.bbWidth * 100).toFixed(2) : 'N/A'}%**
+- 状态: ${latest.bbPctB > 0.8 ? '价格接近上轨，短期偏强' : latest.bbPctB < 0.2 ? '价格接近下轨，短期偏弱' : '价格在通道中段运行'}
+- 通道趋势: ${latest.bbWidth ? (latest.bbWidth < 0.1 ? '通道收窄，警惕变盘' : '通道正常') : 'N/A'}
+
+### 2.4 ATR(${indicators.atrN})
+- 最新值: **${latest.atr?.toFixed(2) || 'N/A'}**
+- 动态止损(2xATR): **¥${(latest.atr ? (last.close - latest.atr * 2).toFixed(2) : 'N/A')}**
+- 解读: ATR反映绝对波动幅度，数值越大表示日内波动越剧烈
+
+### 2.5 VWAP
+- 最新值: **¥${latest.vwap?.toFixed(2) || 'N/A'}**
+- 价格vs VWAP: ${latest.close > latest.vwap ? `价格高于VWAP ${((latest.close / latest.vwap - 1) * 100).toFixed(2)}%，多头占优` : `价格低于VWAP ${((1 - latest.close / latest.vwap) * 100).toFixed(2)}%，空头占优`}
+
+---
+
+## 三、多周期均线分析
+
+| 均线 | 数值 | 价格相对位置 |
+|------|------|-------------|
+| MA5 | ¥${latest.ma5?.toFixed(2) || 'N/A'} | ${latest.close > latest.ma5 ? '↑ 上方' : '↓ 下方'} |
+| MA10 | ¥${latest.ma10?.toFixed(2) || 'N/A'} | ${latest.close > latest.ma10 ? '↑ 上方' : '↓ 下方'} |
+| MA20 | ¥${latest.ma20?.toFixed(2) || 'N/A'} | ${latest.close > latest.ma20 ? '↑ 上方' : '↓ 下方'} |
+| MA60 | ¥${latest.ma60?.toFixed(2) || 'N/A'} | ${latest.close > latest.ma60 ? '↑ 上方' : '↓ 下方'} |
+
+均线排列: ${
+  latest.ma5 > latest.ma10 && latest.ma10 > latest.ma20 && latest.ma20 > latest.ma60 ? '多头排列（强趋势）' :
+  latest.ma60 > latest.ma20 && latest.ma20 > latest.ma10 ? '空头排列（弱趋势）' : '缠绕状态（震荡）'
+}
+
+---
+
+## 四、量价关系简析
+
+- 近5日均量: ${(rawData.slice(-5).reduce((s, d) => s + d.vol, 0) / 5 / 10000).toFixed(0)}万手
+- 近20日均量: ${(rawData.slice(-20).reduce((s, d) => s + d.vol, 0) / 20 / 10000).toFixed(0)}万手
+- 量比: ${(rawData.slice(-5).reduce((s, d) => s + d.vol, 0) / 5 / (rawData.slice(-20).reduce((s, d) => s + d.vol, 0) / 20)).toFixed(2)}
+
+---
+
+## 五、投资策略建议
+
+- **方向判断**: ${direction}
+- **综合评分**: ${totalScore}/100
+- **建议入场价**: ¥${(latest.ma20 || last.close).toFixed(2)} (参考MA20)
+- **动态止损**: ¥${(latest.atr ? (last.close - latest.atr * 2).toFixed(2) : last.close * 0.95)} (2×ATR)
+- **仓位建议**: ${signal === 'BUY' ? '30-50%' : signal === 'SELL' ? '0-10%' : '10-20%'}
+- **支撑位**: MA20 ¥${latest.ma20?.toFixed(2) || 'N/A'} / MA60 ¥${latest.ma60?.toFixed(2) || 'N/A'}
+- **阻力位**: 布林上轨 ¥${indicators.bbUpper[n-1] !== null ? indicators.bbUpper[n-1].toFixed(2) : 'N/A'}
+
+---
+
+## 六、风险提示
+
+1. **技术指标局限性**: 技术分析基于历史数据，不能保证未来表现
+2. **市场风险**: 个股受大盘、行业政策、公司基本面等多重因素影响
+3. **波动风险**: 当前ATR为${latest.atr?.toFixed(2) || 'N/A'}，日内波动幅度较大
+4. **流动性风险**: 极端行情下可能出现流动性不足
+5. **参数敏感性**: 不同参数设置会导致不同信号，建议多周期验证
+
+---
+
+## 七、参数设置
+
+| 指标 | 参数 |
+|------|------|
+| RSI | 周期=${indicators.rsiN} |
+| MACD | 快线=${indicators.macdF}, 慢线=${indicators.macdS}, 信号=${indicators.macdSig} |
+| 布林带 | 周期=${indicators.bbN}, 倍数=${indicators.bbK}σ |
+| ATR | 周期=${indicators.atrN} |
+| VWAP | 全周期累计 |
+| 均线 | MA5, MA10, MA20, MA60 |
+
+---
+
+*本报告由中际旭创量化技术分析系统自动生成*
+*数据来源: 用户上传CSV文件*`;
+
+  const blob = new Blob([report], { type: 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `中际旭创_量化分析报告_${last.date}.md`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ===================== 辅助 =====================
+function onRangeChange() {
+  const val = document.getElementById('range-preset').value;
+  const ds = document.getElementById('date-start');
+  const de = document.getElementById('date-end');
+  
+  if (val === 'custom') {
+    ds.style.display = ''; de.style.display = '';
+    currentRange = 'custom';
+    return;
+  }
+  ds.style.display = 'none'; de.style.display = 'none';
+  currentRange = val;
+  
+  if (val === 'all') {
+    if (fullData.length > 0) {
+      const fmt = d => d.slice(0,4) + '-' + d.slice(4,6) + '-' + d.slice(6,8);
+      ds.value = fmt(fullData[0].date);
+      de.value = fmt(fullData[fullData.length - 1].date);
+    }
+    applyTimeRange();
+    return;
+  }
+  
+  const days = +val;
+  const end = new Date();
+  const start = new Date(end);
+  start.setDate(start.getDate() - days);
+  
+  const fmt = d => d.toISOString().slice(0, 10);
+  ds.value = fmt(start);
+  de.value = fmt(end);
+  
+  applyTimeRange();
+}
+
+function onCustomDate() {
+  currentRange = 'custom';
+  applyTimeRange();
+}
+
+// ===================== 启动 =====================
+document.addEventListener('DOMContentLoaded', () => {
+  // 自动加载示例数据
+  loadSampleData();
+});
+</script>
+</body>
+</html>
