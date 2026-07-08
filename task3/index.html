@@ -215,6 +215,18 @@ table.compact td.worst{color:#dc2626}
       </div>
     </div>
 
+    <div class="param-section collapsible" onclick="toggleSellStrategy()">卖出策略 (止损/止盈/追踪止损/RSI/ATR)</div>
+    <div class="cost-section" id="sell-strategy-section">
+      <div style="font-size:12px;color:#6b7280;margin-bottom:8px">均线死叉始终启用。以下条件设为 0 表示不启用，任意启用条件触发即卖出（当日收盘价执行）。</div>
+      <div class="param-grid">
+        <div class="param-item"><label>固定止损 (%)</label><input type="number" id="stop-loss-pct" value="0" min="0" max="50" step="0.5" placeholder="如 8 表示跌8%卖出"></div>
+        <div class="param-item"><label>固定止盈 (%)</label><input type="number" id="take-profit-pct" value="0" min="0" max="200" step="1" placeholder="如 20 表示涨20%卖出"></div>
+        <div class="param-item"><label>追踪止损 (%)</label><input type="number" id="trailing-stop-pct" value="0" min="0" max="50" step="0.5" placeholder="如 10 表示从最高点回落10%卖出"></div>
+        <div class="param-item"><label>RSI超买卖出阈值</label><input type="number" id="rsi-sell-threshold" value="0" min="0" max="100" step="1" placeholder="如 70 表示RSI>70卖出"></div>
+        <div class="param-item"><label>ATR止损倍数</label><input type="number" id="atr-stop-mult" value="0" min="0" max="10" step="0.5" placeholder="如 2 表示跌破买入价-2×ATR卖出"></div>
+      </div>
+    </div>
+
     <div class="btn-row">
       <button class="btn btn-primary" onclick="runBacktest()">▶ 运行回测</button>
       <button class="btn btn-secondary" onclick="runAllBacktests()">运行全部股票</button>
@@ -508,6 +520,11 @@ function toggleIndicators() {
   el.classList.toggle('show');
   document.querySelector('[onclick="toggleIndicators()"]').classList.toggle('collapsed');
 }
+function toggleSellStrategy() {
+  var el = document.getElementById('sell-strategy-section');
+  el.classList.toggle('show');
+  document.querySelector('[onclick="toggleSellStrategy()"]').classList.toggle('collapsed');
+}
 
 // ========== PARAMS ==========
 function getParams() {
@@ -532,6 +549,11 @@ function getParams() {
     macdSlow: parseInt(document.getElementById('macd-slow').value) || 26,
     macdSignal: parseInt(document.getElementById('macd-signal').value) || 9,
     atrPeriod: parseInt(document.getElementById('atr-period').value) || 14,
+    stopLossPct: parseFloat(document.getElementById('stop-loss-pct').value) || 0,
+    takeProfitPct: parseFloat(document.getElementById('take-profit-pct').value) || 0,
+    trailingStopPct: parseFloat(document.getElementById('trailing-stop-pct').value) || 0,
+    rsiSellThreshold: parseFloat(document.getElementById('rsi-sell-threshold').value) || 0,
+    atrStopMult: parseFloat(document.getElementById('atr-stop-mult').value) || 0,
     dateStart: document.getElementById('date-start').value,
     dateEnd: document.getElementById('date-end').value
   };
@@ -695,11 +717,16 @@ function runStrategy(data, params) {
     signals = rawSignals;
   }
 
+  // Calculate indicators BEFORE trade loop (needed for sell conditions)
+  var rsi = calcRSI(closes, params.rsiPeriod);
+  var atr = calcATR(data, params.atrPeriod);
+
   // Execute trades with cost tracking
   var capital = params.initCapital;
   var maxCapital = params.initCapital * params.positionPct;
   var position = 0;
   var entryPrice = 0;
+  var maxPriceSinceEntry = 0;
   var trades = [];
   var equityCurve = new Array(n).fill(params.initCapital);
   var holdCurve = new Array(n).fill(params.initCapital);
@@ -708,6 +735,7 @@ function runStrategy(data, params) {
   var totalCommission = 0, totalStampDuty = 0, totalSlippage = 0;
   var firstClose = closes[0];
   var holdShares = Math.floor(maxCapital / firstClose);
+  var sellReasonCounts = { '均线死叉': 0, '止损': 0, '止盈': 0, '追踪止损': 0, 'RSI超买': 0, 'ATR止损': 0 };
 
   for (var i = 0; i < n; i++) {
     // Buy signal (act at open of day i, signal from day i-1)
@@ -715,12 +743,11 @@ function runStrategy(data, params) {
       var openPrice = opens[i];
       var execPrice = openPrice * (1 + params.slipRate / 1000);
       var isHK = params.isHK;
-      var shares = isHK ? Math.floor(maxCapital / execPrice) : Math.floor(maxCapital / execPrice / 100) * 100;
+      var shares = Math.floor(maxCapital / execPrice);
       if (shares > 0) {
         var cost = shares * execPrice;
         var slippageCost = (execPrice - openPrice) * shares;
         var commission = Math.max(cost * params.commRate / 1000, 5);
-        // For HK, stamp duty on buy too; for A-share, no stamp on buy
         var buyStamp = isHK ? cost * params.stampRate / 1000 : 0;
         capital -= (cost + commission + buyStamp + slippageCost);
         totalCommission += commission;
@@ -728,16 +755,20 @@ function runStrategy(data, params) {
         totalSlippage += slippageCost;
         position = shares;
         entryPrice = execPrice;
+        maxPriceSinceEntry = closes[i];
         trades.push({
           date: dates[i], type: 'BUY', execPrice: execPrice, openPrice: openPrice,
           shares: shares, grossAmount: cost, commission: commission,
           stampDuty: buyStamp, slippage: slippageCost,
           totalCost: commission + buyStamp + slippageCost,
-          netAmount: cost + commission + buyStamp + slippageCost
+          netAmount: cost + commission + buyStamp + slippageCost,
+          sellReason: ''
         });
       }
     }
-    // Sell signal
+
+    // --- SELL LOGIC ---
+    // 1) MA death cross sell (act at open of day i, signal from day i-1)
     if (i > 0 && signals[i-1] === -1 && position > 0) {
       var openPrice2 = opens[i];
       var execPrice2 = openPrice2 * (1 - params.slipRate / 1000);
@@ -754,10 +785,74 @@ function runStrategy(data, params) {
         shares: position, grossAmount: revenue, commission: commission2,
         stampDuty: stampDuty2, slippage: slippageCost2,
         totalCost: commission2 + stampDuty2 + slippageCost2,
-        netAmount: revenue - commission2 - stampDuty2 - slippageCost2
+        netAmount: revenue - commission2 - stampDuty2 - slippageCost2,
+        sellReason: '均线死叉'
       });
+      sellReasonCounts['均线死叉']++;
       position = 0;
+      entryPrice = 0;
+      maxPriceSinceEntry = 0;
     }
+
+    // 2) Other sell conditions (check at close of day i, execute at close)
+    if (position > 0) {
+      // Update max price since entry for trailing stop
+      if (closes[i] > maxPriceSinceEntry) maxPriceSinceEntry = closes[i];
+
+      var sellReason = '';
+      var triggered = false;
+
+      // Stop loss: price drops X% from entry
+      if (!triggered && params.stopLossPct > 0 && closes[i] <= entryPrice * (1 - params.stopLossPct / 100)) {
+        sellReason = '止损'; triggered = true;
+      }
+      // Take profit: price rises X% from entry
+      if (!triggered && params.takeProfitPct > 0 && closes[i] >= entryPrice * (1 + params.takeProfitPct / 100)) {
+        sellReason = '止盈'; triggered = true;
+      }
+      // Trailing stop: price drops X% from peak since entry
+      if (!triggered && params.trailingStopPct > 0 && maxPriceSinceEntry > 0 &&
+          closes[i] <= maxPriceSinceEntry * (1 - params.trailingStopPct / 100)) {
+        sellReason = '追踪止损'; triggered = true;
+      }
+      // RSI overbought
+      if (!triggered && params.rsiSellThreshold > 0 && rsi[i] != null && rsi[i] >= params.rsiSellThreshold) {
+        sellReason = 'RSI超买'; triggered = true;
+      }
+      // ATR stop: price drops below entryPrice - N * ATR
+      if (!triggered && params.atrStopMult > 0 && atr[i] != null &&
+          closes[i] <= entryPrice - params.atrStopMult * atr[i]) {
+        sellReason = 'ATR止损'; triggered = true;
+      }
+
+      if (triggered) {
+        var closePrice = closes[i];
+        var execPrice3 = closePrice * (1 - params.slipRate / 1000);
+        var revenue3 = position * execPrice3;
+        var slippageCost3 = (closePrice - execPrice3) * position;
+        var commission3 = Math.max(revenue3 * params.commRate / 1000, 5);
+        var stampDuty3 = revenue3 * params.stampRate / 1000;
+        capital += (revenue3 - commission3 - stampDuty3 - slippageCost3);
+        totalCommission += commission3;
+        totalStampDuty += stampDuty3;
+        totalSlippage += slippageCost3;
+        trades.push({
+          date: dates[i], type: 'SELL', execPrice: execPrice3, openPrice: closePrice,
+          shares: position, grossAmount: revenue3, commission: commission3,
+          stampDuty: stampDuty3, slippage: slippageCost3,
+          totalCost: commission3 + stampDuty3 + slippageCost3,
+          netAmount: revenue3 - commission3 - stampDuty3 - slippageCost3,
+          sellReason: sellReason
+        });
+        sellReasonCounts[sellReason]++;
+        // Mark sell signal on chart
+        signals[i] = -1;
+        position = 0;
+        entryPrice = 0;
+        maxPriceSinceEntry = 0;
+      }
+    }
+
     // Mark to market
     equityCurve[i] = capital + position * closes[i];
     holdCurve[i] = holdShares > 0 ? (params.initCapital - holdShares * firstClose) + holdShares * closes[i] : params.initCapital;
@@ -775,20 +870,21 @@ function runStrategy(data, params) {
     capital += (rev - comm - stamp);
     totalCommission += comm;
     totalStampDuty += stamp;
+    // Mark end-of-period sell on chart
+    signals[n-1] = -1;
     trades.push({
       date: dates[n-1], type: 'SELL', execPrice: lastPrice, openPrice: lastPrice,
       shares: position, grossAmount: rev, commission: comm,
       stampDuty: stamp, slippage: 0,
-      totalCost: comm + stamp, netAmount: rev - comm - stamp, isFinal: true
+      totalCost: comm + stamp, netAmount: rev - comm - stamp, isFinal: true,
+      sellReason: '期末平仓'
     });
     position = 0;
   }
 
-  // Calculate indicators for display
+  // Calculate display-only indicators
   var boll = calcBollinger(closes, params.bollPeriod, params.bollStd);
-  var rsi = calcRSI(closes, params.rsiPeriod);
   var macd = calcMACD(closes, params.macdFast, params.macdSlow, params.macdSignal);
-  var atr = calcATR(data, params.atrPeriod);
 
   return {
     dates: dates, closes: closes, opens: opens, maShort: maShort, maLong: maLong,
@@ -802,7 +898,8 @@ function runStrategy(data, params) {
     bollinger: boll, rsi: rsi, macd: macd, atr: atr,
     bollPeriod: params.bollPeriod, rsiPeriod: params.rsiPeriod,
     macdFast: params.macdFast, macdSlow: params.macdSlow, macdSignal: params.macdSignal,
-    atrPeriod: params.atrPeriod, nShort: params.nShort, nLong: params.nLong
+    atrPeriod: params.atrPeriod, nShort: params.nShort, nLong: params.nLong,
+    sellReasonCounts: sellReasonCounts
   };
 }
 
@@ -960,7 +1057,7 @@ function displayResults(sid) {
   drawEquityChart(result);
   renderMetrics(metrics);
   renderCostSummary(metrics, result);
-  generateStrategySummary(metrics, meta);
+  generateStrategySummary(metrics, meta, result);
   generateCostSummaryText(metrics, result);
   renderTradeLog(result.trades);
 }
@@ -988,14 +1085,32 @@ function drawPriceChart(result, meta) {
       { label: '布林中轨', data: result.bollinger.middle, borderColor: 'rgba(52,152,219,0.4)', borderDash: [4,3], pointRadius: 0, borderWidth: 1, yAxisID: 'y', order: 2 },
       { label: '短期MA' + result.nShort, data: result.maShort, borderColor: '#e74c3c', borderWidth: 1.5, pointRadius: 0, yAxisID: 'y', order: 1, tension: 0.1 },
       { label: '长期MA' + result.nLong, data: result.maLong, borderColor: '#3498db', borderWidth: 1.5, pointRadius: 0, yAxisID: 'y', order: 0, tension: 0.1 },
-      { label: '买入信号▲', data: buyData, backgroundColor: '#e74c3c', borderColor: 'transparent', pointStyle: 'triangle', pointRadius: 7, pointHoverRadius: 10, showLine: false, yAxisID: 'y' },
-      { label: '卖出信号▼', data: sellData, backgroundColor: '#27ae60', borderColor: 'transparent', pointStyle: 'crossRot', pointRadius: 7, pointHoverRadius: 10, showLine: false, yAxisID: 'y' }
+      { label: '买入信号▲', data: buyData, backgroundColor: '#e74c3c', borderColor: '#c0392b', borderWidth: 1.5, pointStyle: 'triangle', pointRadius: 9, pointHoverRadius: 12, showLine: false, yAxisID: 'y' },
+      { label: '卖出信号▼', data: sellData, backgroundColor: '#27ae60', borderColor: '#1e8449', borderWidth: 1.5, pointStyle: 'rectRot', pointRadius: 9, pointHoverRadius: 12, showLine: false, yAxisID: 'y' }
     ]},
     options: {
       responsive: true, maintainAspectRatio: false,
       interaction: { mode: 'index', intersect: false },
       plugins: { legend: { display: true, position: 'top', labels: { font: { size: 10 }, usePointStyle: true, filter: function(item){ return !item.text.includes('布林'); } } },
-        tooltip: { callbacks: { label: function(ctx){ var v = ctx.parsed.y; return ctx.dataset.label + ': ' + (v != null ? v.toFixed(2) : 'N/A'); } } } },
+        tooltip: { callbacks: { label: function(ctx){
+          var v = ctx.parsed.y;
+          var label = ctx.dataset.label;
+          if (v != null && label.includes('卖出')) {
+            // Find sell reason from trades
+            var idx = ctx.dataIndex;
+            var reason = '';
+            if (result && result.trades) {
+              for (var t = 0; t < result.trades.length; t++) {
+                if (result.trades[t].type === 'SELL' && result.trades[t].date === result.dates[idx]) {
+                  reason = ' [' + (result.trades[t].sellReason || '') + ']';
+                  break;
+                }
+              }
+            }
+            return label + ': ' + v.toFixed(2) + reason;
+          }
+          return label + ': ' + (v != null ? v.toFixed(2) : 'N/A');
+        } } } },
       scales: { x: { ticks: { maxTicksLimit: 12, font: { size: 10 } } }, y: { position: 'right', ticks: { font: { size: 10 } } } }
     }
   });
@@ -1135,12 +1250,14 @@ function renderCostSummary(m, result) {
 function renderTradeLog(trades) {
   var el = document.getElementById('trade-table');
   if (trades.length === 0) { el.innerHTML = '<tr><td style="padding:20px;text-align:center;color:#999">无交易记录</td></tr>'; return; }
-  var html = '<tr><th>日期</th><th>类型</th><th>执行价</th><th>开盘价</th><th>数量</th><th>成交金额</th><th>佣金</th><th>印花税</th><th>滑点成本</th><th>总成本</th><th>净金额</th></tr>';
+  var html = '<tr><th>日期</th><th>类型</th><th>卖出原因</th><th>执行价</th><th>开盘/收盘价</th><th>数量</th><th>成交金额</th><th>佣金</th><th>印花税</th><th>滑点成本</th><th>总成本</th><th>净金额</th></tr>';
   for (var i = 0; i < trades.length; i++) {
     var t = trades[i];
     var cls = t.type === 'BUY' ? 'buy' : 'sell';
     var typeLabel = t.type === 'BUY' ? '买入' : '卖出' + (t.isFinal ? '(期末)' : '');
-    html += '<tr class="' + cls + '"><td>' + t.date + '</td><td>' + typeLabel + '</td>' +
+    var reasonLabel = t.type === 'BUY' ? '—' : (t.sellReason || '—');
+    var priceLabel = t.type === 'BUY' ? '开盘价' : (t.sellReason && t.sellReason !== '均线死叉' && t.sellReason !== '期末平仓' ? '收盘价' : '开盘价');
+    html += '<tr class="' + cls + '"><td>' + t.date + '</td><td>' + typeLabel + '</td><td>' + reasonLabel + '</td>' +
       '<td>' + t.execPrice.toFixed(2) + '</td><td>' + t.openPrice.toFixed(2) + '</td>' +
       '<td>' + t.shares + '</td><td>' + t.grossAmount.toFixed(0) + '</td>' +
       '<td>' + t.commission.toFixed(2) + '</td><td>' + t.stampDuty.toFixed(2) + '</td>' +
@@ -1223,7 +1340,7 @@ function updateCompareView() {
 }
 
 // ========== TEXT SUMMARIES ==========
-function generateStrategySummary(m, meta) {
+function generateStrategySummary(m, meta, result) {
   if (!m) { document.getElementById('strategy-summary').innerHTML = ''; return; }
   var b = m.baseline;
   var ar = m.annualReturn, bAR = b.annualReturn;
@@ -1302,6 +1419,38 @@ function generateStrategySummary(m, meta) {
   else if (m.plRatio >= 1) html += '，盈利略大于亏损，勉强覆盖交易成本';
   else html += '，盈亏比偏低，盈利交易的优势不足以弥补亏损';
   html += '。' + tradeDesc + '。<br><br>';
+
+  // Sell strategy analysis
+  if (result && result.sellReasonCounts) {
+    var src = result.sellReasonCounts;
+    var activeReasons = [];
+    for (var k in src) { if (src[k] > 0) activeReasons.push(k + ':' + src[k]); }
+    if (activeReasons.length > 0) {
+      html += '<b>卖出原因分布：</b>';
+      var totalSells = 0;
+      for (var k in src) totalSells += src[k];
+      // Build description
+      var reasonParts = [];
+      for (var k in src) {
+        if (src[k] > 0) {
+          var pct = totalSells > 0 ? (src[k] / totalSells * 100).toFixed(0) : 0;
+          reasonParts.push(k + ' ' + src[k] + ' 次（' + pct + '%）');
+        }
+      }
+      html += reasonParts.join('、') + '。';
+      // Analysis
+      var nonMA = totalSells - (src['均线死叉'] || 0);
+      if (nonMA > 0) {
+        html += '其中非均线死叉卖出占 ' + (nonMA / totalSells * 100).toFixed(0) + '%，说明附加卖出条件发挥了作用';
+        if ((src['止损'] || 0) > 0) html += '，止损机制有效控制了下行风险';
+        if ((src['止盈'] || 0) > 0) html += '，止盈机制锁定了部分利润';
+        if ((src['追踪止损'] || 0) > 0) html += '，追踪止损保护了浮盈';
+      } else {
+        html += '所有卖出均由均线死叉触发，未启用或未触发其他卖出条件。如需更积极的止损止盈，可在参数区设置';
+      }
+      html += '。<br><br>';
+    }
+  }
 
   // Suitability
   html += '<b>策略适配度：</b>';
