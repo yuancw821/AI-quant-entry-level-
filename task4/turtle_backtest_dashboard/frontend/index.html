@@ -760,6 +760,12 @@ function renderSingleResult(data) {
         <div class="chart tall" id="chart_price"></div>
       </div>
     </div>
+    <div class="chart-row one-col">
+      <div class="chart-box">
+        <h3>ATR (平均真实波幅 / 海龟 N 值)</h3>
+        <div class="chart short" id="chart_atr"></div>
+      </div>
+    </div>
     <div class="chart-row two-cols">
       <div class="chart-box">
         <h3>净值曲线对比</h3>
@@ -807,6 +813,7 @@ function renderSingleResult(data) {
 
   setTimeout(() => {
     renderPriceChart(data);
+    renderAtrChart(data);
     renderEquityChart(data);
     renderDrawdownChart(data);
     renderExcessChart(data);
@@ -924,6 +931,25 @@ function renderPriceChart(data) {
         markPoint: { data: [...buyMarkers, ...sellMarkers] } },
       { name: '通道上轨', type: 'line', data: upper, lineStyle: { width: 1, color: '#f56c6c', type: 'dashed', opacity: 0.6 }, showSymbol: false, connectNulls: false },
       { name: '通道下轨', type: 'line', data: lower, lineStyle: { width: 1, color: '#67c23a', type: 'dashed', opacity: 0.6 }, showSymbol: false, connectNulls: false },
+    ],
+  });
+}
+
+function renderAtrChart(data) {
+  const chart = getChart('chart_atr');
+  if (!chart) return;
+  const dates = data.price_data.map(d => d.date);
+  const atr = data.price_data.map(d => d.atr);
+  chart.setOption({
+    tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
+    legend: { data: ['ATR (N)'], top: 0 },
+    grid: { left: 60, right: 30, top: 40, bottom: 60 },
+    xAxis: { type: 'category', data: dates, axisLabel: { fontSize: 10 }, boundaryGap: false },
+    yAxis: { type: 'value', scale: true, axisLabel: { fontSize: 10 } },
+    dataZoom: [{ type: 'inside', start: 0, end: 100 }, { type: 'slider', start: 0, end: 100, height: 20, bottom: 10 }],
+    series: [
+      { name: 'ATR (N)', type: 'line', data: atr, showSymbol: false, lineStyle: { width: 1.5, color: '#9254de' },
+        areaStyle: { color: 'rgba(146,84,222,0.10)' } },
     ],
   });
 }

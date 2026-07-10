@@ -157,6 +157,7 @@ def run_single_backtest(symbol: str, start_date: str, end_date: str, params: Bac
             "low": round(float(row.get("adj_low", row.get("low", 0))), 2),
             "entry_upper": round(float(eu), 2) if not pd.isna(eu) else None,
             "entry_lower": round(float(el), 2) if not pd.isna(el) else None,
+            "atr": round(float(row["atr"]), 2) if not pd.isna(row.get("atr")) else None,
         })
 
     # 仓位变化
@@ -476,6 +477,7 @@ async def backtest_upload(
                 "low": round(float(row.get("adj_low", row.get("low", 0))), 2),
                 "entry_upper": round(float(eu), 2) if not pd.isna(eu) else None,
                 "entry_lower": round(float(el), 2) if not pd.isna(el) else None,
+                "atr": round(float(row["atr"]), 2) if not pd.isna(row.get("atr")) else None,
             })
 
         position_data = [{"date": ds.date, "units": ds.position_units} for ds in daily_states]
