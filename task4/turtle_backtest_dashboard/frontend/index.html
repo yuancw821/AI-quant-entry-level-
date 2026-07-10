@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>海龟交易法则回测看板</title>
+<script src="/static/echarts.min.js"></script>
+<script>
+  // 若本地 ECharts 未加载成功（例如静态目录未挂载），给出明确提示
+  if (typeof echarts === 'undefined') {
+    window.__echartsError = true;
+  }
+  // API 地址基址：兼容通过 http://localhost:8000 访问；若通过 file:// 打开则无法 fetch
+  window.API_BASE = window.location.origin || (window.location.protocol + '//' + window.location.host);
+  if (window.location.protocol === 'file:') {
+    window.__fileProtocolError = '当前页面是通过 file:// 协议打开的，无法调用后端接口。请通过 http://localhost:8000 访问，或在终端运行：cd turtle_backtest_dashboard && python backend/main.py 后刷新页面。';
+  }
+</script>
+<style>
+:root {
+  --bg: #f5f7fa;
+  --card-bg: #ffffff;
+  --border: #e4e7ed;
+  --text: #303133;
+  --text-secondary: #606266;
+  --text-placeholder: #909399;
+  --primary: #409eff;
+  --success: #67c23a;
+  --danger: #f56c6c;
+  --warning: #e6a23c;
+  --up-color: #f56c6c;
+  --down-color: #67c23a;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+}
+/* ===== Header ===== */
+.header {
+  background: var(--card-bg);
+  border-bottom: 1px solid var(--border);
+  padding: 0 24px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+.header h1 { font-size: 18px; font-weight: 600; }
+.header .status { font-size: 12px; color: var(--text-placeholder); }
+/* ===== Tabs ===== */
+.tabs {
+  display: flex;
+  gap: 0;
+  background: var(--card-bg);
+  border-bottom: 1px solid var(--border);
+  padding: 0 24px;
+}
+.tab {
+  padding: 12px 24px;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--text-secondary);
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s;
+}
+.tab:hover { color: var(--primary); }
+.tab.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 500; }
+/* ===== Layout ===== */
+.main-container {
+  display: flex;
+  gap: 16px;
+  padding: 16px 24px;
+  min-height: calc(100vh - 100px);
+}
+.config-panel {
+  width: 300px;
+  flex-shrink: 0;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 20px;
+  height: fit-content;
+  position: sticky;
+  top: 100px;
+}
+.config-section { margin-bottom: 20px; }
+.config-section h3 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+/* ===== Upload Area ===== */
+.upload-zone {
+  border: 2px dashed var(--border);
+  border-radius: 8px;
+  padding: 24px 12px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: #fafafa;
+}
+.upload-zone:hover { border-color: var(--primary); background: #f0f7ff; }
+.upload-zone.dragover { border-color: var(--primary); background: #ecf5ff; }
+.upload-zone .icon { font-size: 32px; margin-bottom: 8px; }
+.upload-zone .text { font-size: 13px; color: var(--text-secondary); }
+.upload-zone .hint { font-size: 11px; color: var(--text-placeholder); margin-top: 4px; }
+.upload-list { margin-top: 10px; }
+.upload-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: #f5f7fa;
+  border-radius: 4px;
+  margin-bottom: 4px;
+  font-size: 12px;
+}
+.upload-item .name { color: var(--text); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.upload-item .remove { color: var(--danger); cursor: pointer; margin-left: 8px; font-size: 16px; line-height: 1; }
+/* ===== Date Inputs ===== */
+.date-input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+/* ===== Params ===== */
+.param-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.param-row label { font-size: 13px; color: var(--text-secondary); flex-shrink: 0; width: 110px; }
+.param-row input {
+  width: 70px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 13px;
+  text-align: right;
+}
+.run-btn {
+  width: 100%;
+  padding: 10px;
+  background: var(--primary);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+.run-btn:hover { opacity: 0.85; }
+.run-btn:disabled { background: #a0cfff; cursor: not-allowed; }
+.run-btn.compare-btn { background: var(--success); }
+.run-btn.compare-btn:disabled { background: #b3e19d; }
+/* ===== Content Area ===== */
+.content-area { flex: 1; min-width: 0; }
+/* ===== Cleaning Report ===== */
+.cleaning-report {
+  background: #fff8e6;
+  border: 1px solid #faecd8;
+  border-radius: 8px;
+  padding: 14px 20px;
+  margin-bottom: 16px;
+}
+.cleaning-report .title { font-weight: 600; font-size: 14px; margin-bottom: 8px; color: var(--warning); }
+.cleaning-report .report-body { font-size: 13px; line-height: 1.8; color: var(--text-secondary); }
+.cleaning-report .report-body .op { display: flex; align-items: flex-start; gap: 6px; }
+.cleaning-report .report-body .op::before { content: "\2713"; color: var(--success); font-weight: bold; flex-shrink: 0; }
+.cleaning-report .report-body .warn { color: var(--danger); }
+.cleaning-report .report-body .warn::before { content: "\26A0"; color: var(--danger); }
+/* ===== Summary Card ===== */
+.summary-card {
+  background: linear-gradient(135deg, #ecf5ff, #f0f9ff);
+  border: 1px solid #d9ecff;
+  border-radius: 8px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.summary-card .icon { font-size: 20px; flex-shrink: 0; }
+.summary-card .text { font-size: 14px; line-height: 1.7; color: var(--text); }
+.summary-card .copy-btn {
+  margin-left: auto;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: white;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+.summary-card .copy-btn:hover { border-color: var(--primary); color: var(--primary); }
+/* ===== Metrics Cards ===== */
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.metric-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px;
+  text-align: center;
+}
+.metric-card .label { font-size: 12px; color: var(--text-placeholder); margin-bottom: 6px; }
+.metric-card .value { font-size: 20px; font-weight: 700; }
+.metric-card .sub { font-size: 11px; color: var(--text-placeholder); margin-top: 4px; }
+.metric-card .value.up { color: var(--up-color); }
+.metric-card .value.down { color: var(--down-color); }
+.metric-card.strategy { border-top: 3px solid var(--primary); }
+.metric-card.benchmark { border-top: 3px solid var(--text-placeholder); }
+/* ===== Chart Container ===== */
+.chart-row { display: grid; gap: 16px; margin-bottom: 16px; }
+.chart-row.two-cols { grid-template-columns: 1fr 1fr; }
+.chart-row.one-col { grid-template-columns: 1fr; }
+.chart-box {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+}
+.chart-box h3 { font-size: 14px; font-weight: 600; margin-bottom: 12px; color: var(--text); }
+.chart { width: 100%; height: 360px; }
+.chart.tall { height: 420px; }
+.chart.short { height: 280px; }
+/* ===== Trade Table ===== */
+.trade-table-box {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.trade-table-box h3 { font-size: 14px; font-weight: 600; margin-bottom: 12px; }
+.table-wrapper { overflow-x: auto; max-height: 400px; overflow-y: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th {
+  background: #f5f7fa;
+  padding: 10px 12px;
+  text-align: left;
+  font-weight: 600;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+td { padding: 8px 12px; border-bottom: 1px solid #f0f0f0; }
+tr:hover td { background: #f5f7fa; }
+.pnl-positive { color: var(--up-color); font-weight: 500; }
+.pnl-negative { color: var(--down-color); font-weight: 500; }
+/* ===== Comparison Matrix ===== */
+.matrix-table th, .matrix-table td { text-align: center; }
+.matrix-table .best { background: #f0f9eb; color: var(--success); font-weight: 700; }
+.matrix-table .worst { background: #fef0f0; color: var(--danger); }
+/* ===== Loading ===== */
+.loading-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(255,255,255,0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+}
+.loading-overlay .spinner {
+  width: 40px;
+  height: 40px;
+  border: 3px solid var(--border);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+/* ===== Hidden / Empty ===== */
+.hidden { display: none !important; }
+/* ===== Error Panel ===== */
+.error-panel {
+  background: #fef0f0;
+  border: 1px solid #fbc4c4;
+  border-radius: 8px;
+  padding: 20px 24px;
+  color: var(--text);
+}
+.error-panel .error-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--danger);
+  margin-bottom: 10px;
+}
+.error-panel .error-detail {
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+.empty-state { text-align: center; padding: 80px 20px; color: var(--text-placeholder); }
+.empty-state .icon { font-size: 48px; margin-bottom: 16px; }
+.empty-state .text { font-size: 16px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>海龟交易法则回测看板</h1>
+  <div class="status" id="dataStatus">就绪 — 请上传 CSV 数据文件</div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" data-tab="single" onclick="switchTab('single')">单标的回测</div>
+  <div class="tab" data-tab="compare" onclick="switchTab('compare')">多标的对比</div>
+</div>
+
+<div class="main-container">
+  <!-- Config Panel -->
+  <div class="config-panel">
+    <!-- Single upload -->
+    <div class="config-section" id="singleUploadSection">
+      <h3>上传数据 (单标的)</h3>
+      <div class="upload-zone" id="singleUploadZone" onclick="document.getElementById('singleFileInput').click()">
+        <div class="icon">📁</div>
+        <div class="text">点击或拖拽 CSV 到此处</div>
+        <div class="hint">支持日期+OHLCV格式</div>
+      </div>
+      <input type="file" id="singleFileInput" accept=".csv" style="display:none" onchange="onSingleFileSelected(event)">
+      <div class="upload-list" id="singleUploadList"></div>
+    </div>
+
+    <!-- Compare upload -->
+    <div class="config-section hidden" id="compareUploadSection">
+      <h3>上传数据 (多标的)</h3>
+      <div class="upload-zone" id="compareUploadZone" onclick="document.getElementById('compareFileInput').click()">
+        <div class="icon">📁</div>
+        <div class="text">点击或拖拽多个 CSV</div>
+        <div class="hint">至少选择 2 个文件</div>
+      </div>
+      <input type="file" id="compareFileInput" accept=".csv" multiple style="display:none" onchange="onCompareFilesSelected(event)">
+      <div class="upload-list" id="compareUploadList"></div>
+    </div>
+
+    <div class="config-section">
+      <h3>时段过滤 (可选)</h3>
+      <input type="date" class="date-input" id="startDate" placeholder="开始日期">
+      <input type="date" class="date-input" id="endDate" placeholder="结束日期">
+    </div>
+
+    <div class="config-section">
+      <h3>策略参数</h3>
+      <div class="param-row">
+        <label>入场周期</label>
+        <input type="number" id="param_entry_period" value="20" min="5" max="120">
+      </div>
+      <div class="param-row">
+        <label>离场周期</label>
+        <input type="number" id="param_exit_period" value="10" min="3" max="60">
+      </div>
+      <div class="param-row">
+        <label>ATR周期</label>
+        <input type="number" id="param_atr_period" value="20" min="5" max="60">
+      </div>
+      <div class="param-row">
+        <label>单笔风险(%)</label>
+        <input type="number" id="param_risk" value="1.0" min="0.1" max="5" step="0.1">
+      </div>
+      <div class="param-row">
+        <label>最大加仓</label>
+        <input type="number" id="param_max_units" value="4" min="1" max="10">
+      </div>
+      <div class="param-row">
+        <label>止损倍数N</label>
+        <input type="number" id="param_stop_n" value="2.0" min="0.5" max="5" step="0.5">
+      </div>
+      <div class="param-row">
+        <label>加仓间距N</label>
+        <input type="number" id="param_add_step" value="0.5" min="0.1" max="2" step="0.1">
+      </div>
+    </div>
+    <div class="config-section">
+      <button class="run-btn" id="runBtn" onclick="runBacktest()">运行回测</button>
+      <button class="run-btn compare-btn hidden" id="runCompareBtn" onclick="runCompare()" style="margin-top:8px;">运行对比</button>
+    </div>
+  </div>
+
+  <!-- Content Area -->
+  <div class="content-area">
+    <!-- Single Stock View -->
+    <div id="singleView">
+      <div class="empty-state" id="singleEmpty">
+        <div class="icon">📊</div>
+        <div class="text">上传 CSV 数据文件后点击「运行回测」</div>
+      </div>
+      <div id="singleContent" class="hidden"></div>
+    </div>
+    <!-- Compare View -->
+    <div id="compareView" class="hidden">
+      <div class="empty-state" id="compareEmpty">
+        <div class="icon">📈</div>
+        <div class="text">上传多个 CSV 文件后点击「运行对比」</div>
+      </div>
+      <div id="compareContent" class="hidden"></div>
+    </div>
+  </div>
+</div>
+
+<div class="loading-overlay hidden" id="loadingOverlay">
+  <div class="spinner"></div>
+</div>
+
+<script>
+// ===== Global State =====
+let singleFile = null;
+let compareFiles = [];
+let currentTab = 'single';
+let charts = {};
+
+// ===== Protocol Check =====
+if (window.__fileProtocolError) {
+  // 页面通过 file:// 打开，无法调用后端接口；等待 DOM 渲染后显示错误
+  document.addEventListener('DOMContentLoaded', function() {
+    showError('访问方式错误', window.__fileProtocolError);
+  });
+}
+
+// ===== Tab Switching =====
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+  document.getElementById('singleView').classList.toggle('hidden', tab !== 'single');
+  document.getElementById('compareView').classList.toggle('hidden', tab !== 'compare');
+  document.getElementById('runBtn').classList.toggle('hidden', tab !== 'single');
+  document.getElementById('runCompareBtn').classList.toggle('hidden', tab !== 'compare');
+  document.getElementById('singleUploadSection').classList.toggle('hidden', tab !== 'single');
+  document.getElementById('compareUploadSection').classList.toggle('hidden', tab !== 'compare');
+}
+
+// ===== File Upload Handling =====
+function onSingleFileSelected(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  singleFile = file;
+  renderSingleUploadList();
+  document.getElementById('dataStatus').textContent = `已加载: ${file.name}`;
+}
+
+function renderSingleUploadList() {
+  const container = document.getElementById('singleUploadList');
+  if (!singleFile) { container.innerHTML = ''; return; }
+  container.innerHTML = `
+    <div class="upload-item">
+      <span class="name">${singleFile.name}</span>
+      <span style="color:var(--text-placeholder);font-size:11px;">${(singleFile.size/1024).toFixed(0)}KB</span>
+      <span class="remove" onclick="removeSingleFile()">&times;</span>
+    </div>`;
+}
+
+function removeSingleFile() {
+  singleFile = null;
+  document.getElementById('singleFileInput').value = '';
+  renderSingleUploadList();
+  document.getElementById('dataStatus').textContent = '就绪 — 请上传 CSV 数据文件';
+}
+
+function onCompareFilesSelected(event) {
+  const newFiles = Array.from(event.target.files);
+  newFiles.forEach(f => {
+    if (!compareFiles.find(existing => existing.name === f.name)) {
+      compareFiles.push(f);
+    }
+  });
+  renderCompareUploadList();
+  document.getElementById('dataStatus').textContent = `已加载 ${compareFiles.length} 个文件`;
+}
+
+function renderCompareUploadList() {
+  const container = document.getElementById('compareUploadList');
+  if (compareFiles.length === 0) { container.innerHTML = ''; return; }
+  container.innerHTML = compareFiles.map((f, i) => `
+    <div class="upload-item">
+      <span class="name">${f.name}</span>
+      <span style="color:var(--text-placeholder);font-size:11px;">${(f.size/1024).toFixed(0)}KB</span>
+      <span class="remove" onclick="removeCompareFile(${i})">&times;</span>
+    </div>`).join('');
+}
+
+function removeCompareFile(index) {
+  compareFiles.splice(index, 1);
+  document.getElementById('compareFileInput').value = '';
+  renderCompareUploadList();
+  document.getElementById('dataStatus').textContent = compareFiles.length > 0
+    ? `已加载 ${compareFiles.length} 个文件` : '就绪 — 请上传 CSV 数据文件';
+}
+
+// Drag & Drop
+function setupDragDrop(zoneId, handler) {
+  const zone = document.getElementById(zoneId);
+  zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('dragover'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+  zone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    zone.classList.remove('dragover');
+    handler(e.dataTransfer.files);
+  });
+}
+setupDragDrop('singleUploadZone', (files) => {
+  if (files.length > 0) {
+    singleFile = files[0];
+    document.getElementById('singleFileInput').files = files;
+    renderSingleUploadList();
+    document.getElementById('dataStatus').textContent = `已加载: ${singleFile.name}`;
+  }
+});
+setupDragDrop('compareUploadZone', (files) => {
+  Array.from(files).forEach(f => {
+    if (!compareFiles.find(existing => existing.name === f.name)) compareFiles.push(f);
+  });
+  renderCompareUploadList();
+  document.getElementById('dataStatus').textContent = `已加载 ${compareFiles.length} 个文件`;
+});
+
+// ===== Get Params =====
+function getParams() {
+  return {
+    entry_period: parseInt(document.getElementById('param_entry_period').value),
+    exit_period: parseInt(document.getElementById('param_exit_period').value),
+    atr_period: parseInt(document.getElementById('param_atr_period').value),
+    risk_per_trade: parseFloat(document.getElementById('param_risk').value) / 100,
+    max_units: parseInt(document.getElementById('param_max_units').value),
+    stop_loss_n: parseFloat(document.getElementById('param_stop_n').value),
+    add_step: parseFloat(document.getElementById('param_add_step').value),
+  };
+}
+
+// ===== Visible Error Panel =====
+function showError(title, detail) {
+  const target = currentTab === 'single'
+    ? document.getElementById('singleContent')
+    : document.getElementById('compareContent');
+  const empty = currentTab === 'single'
+    ? document.getElementById('singleEmpty')
+    : document.getElementById('compareEmpty');
+  if (empty) empty.classList.add('hidden');
+  if (target) {
+    target.classList.remove('hidden');
+    target.innerHTML = `
+      <div class="error-panel">
+        <div class="error-title">⚠️ ${title}</div>
+        <div class="error-detail">${detail}</div>
+      </div>`;
+  }
+}
+
+// ===== Run Backtest (Single Upload) =====
+async function runBacktest() {
+  if (!singleFile) { alert('请先上传 CSV 文件'); return; }
+  showLoading(true);
+  try {
+    const formData = new FormData();
+    formData.append('file', singleFile);
+    formData.append('params_json', JSON.stringify(getParams()));
+    formData.append('start_date', document.getElementById('startDate').value || '');
+    formData.append('end_date', document.getElementById('endDate').value || '');
+
+    const resp = await fetch(`${window.API_BASE}/api/backtest/upload`, { method: 'POST', body: formData });
+    let data;
+    try {
+      data = await resp.json();
+    } catch (parseErr) {
+      throw new Error(`服务器返回非 JSON 响应 (HTTP ${resp.status})，详情见控制台`);
+    }
+    if (data.error) {
+      const tb = data.traceback ? `\n\n--- 服务端堆栈 ---\n${data.traceback}` : '';
+      showError('回测失败: ' + data.error, escapeHtml((data.traceback || '请检查 CSV 格式（需含 date/open/high/low/close 列）和数据行数≥60').toString()));
+      console.error('回测失败:', data.error, tb);
+      return;
+    }
+    renderSingleResult(data);
+  } catch(e) {
+    const detail = formatNetworkError(e);
+    showError('回测失败', detail);
+    console.error(e);
+  } finally {
+    showLoading(false);
+  }
+}
+
+// ===== Run Compare (Multi Upload) =====
+async function runCompare() {
+  if (compareFiles.length < 2) { alert('请至少上传 2 个 CSV 文件进行对比'); return; }
+  showLoading(true);
+  try {
+    const formData = new FormData();
+    compareFiles.forEach(f => formData.append('files', f));
+    formData.append('params_json', JSON.stringify(getParams()));
+    formData.append('start_date', document.getElementById('startDate').value || '');
+    formData.append('end_date', document.getElementById('endDate').value || '');
+
+    const resp = await fetch(`${window.API_BASE}/api/backtest/compare_upload`, { method: 'POST', body: formData });
+    let data;
+    try {
+      data = await resp.json();
+    } catch (parseErr) {
+      throw new Error(`服务器返回非 JSON 响应 (HTTP ${resp.status})，详情见控制台`);
+    }
+    if (data.detail) {
+      showError('对比失败', escapeHtml(data.detail.toString()));
+      console.error('对比失败:', data.detail);
+      return;
+    }
+    if (data.results && data.results.every(r => r.error)) {
+      const errs = data.results.map(r => `${r.name}: ${r.error}`).join('\n');
+      showError('对比失败', escapeHtml(errs));
+      return;
+    }
+    renderCompareResult(data);
+  } catch(e) {
+    const detail = formatNetworkError(e);
+    showError('对比失败', detail);
+    console.error(e);
+  } finally {
+    showLoading(false);
+  }
+}
+
+// ===== Render Cleaning Report =====
+function renderCleaningReport(report) {
+  if (!report) return '';
+  let html = '<div class="cleaning-report"><div class="title">数据清洗报告</div><div class="report-body">';
+
+  // 基本信息summary
+  html += `<div class="op">原始数据 ${report.original_rows} 行 → 清洗后 ${report.rows_after_cleaning} 行</div>`;
+  html += `<div class="op">数据范围: ${report.date_range || 'N/A'}</div>`;
+
+  // 缺失值
+  if (report.missing_values && Object.keys(report.missing_values).length > 0) {
+    const missingStr = Object.entries(report.missing_values).map(([k, v]) => `${k}: ${v}个`).join('，');
+    html += `<div class="op">缺失值检查: ${missingStr}（已填充）</div>`;
+  } else {
+    html += `<div class="op">缺失值检查: 无缺失</div>`;
+  }
+
+  // 重复值
+  if (report.duplicates_removed > 0) {
+    html += `<div class="op">去重: 删除 ${report.duplicates_removed} 条重复记录</div>`;
+  }
+
+  // 清洗操作
+  if (report.operations) {
+    report.operations.forEach(op => { html += `<div class="op">${op}</div>`; });
+  }
+
+  // 警告
+  if (report.warnings && report.warnings.length > 0) {
+    report.warnings.forEach(w => { html += `<div class="warn">${w}</div>`; });
+  }
+
+  html += '</div></div>';
+  return html;
+}
+
+// ===== Render Single Result =====
+function renderSingleResult(data) {
+  document.getElementById('singleEmpty').classList.add('hidden');
+  const content = document.getElementById('singleContent');
+  content.classList.remove('hidden');
+
+  const m = data.metrics;
+  const b = data.benchmark;
+  const colorVal = (v) => v >= 0 ? 'up' : 'down';
+  const fmtPct = (v) => (v >= 0 ? '+' : '') + v.toFixed(2) + '%';
+
+  content.innerHTML = `
+    ${renderCleaningReport(data.cleaning_report)}
+    <div class="summary-card">
+      <div class="icon">📝</div>
+      <div class="text" id="summaryText">${data.summary}</div>
+      <button class="copy-btn" onclick="copySummary()">复制</button>
+    </div>
+    <div class="metrics-grid">
+      <div class="metric-card strategy">
+        <div class="label">策略累计收益</div>
+        <div class="value ${colorVal(m.total_return * 100)}">${fmtPct(m.total_return * 100)}</div>
+        <div class="sub">基准 ${fmtPct(b.total_return)}</div>
+      </div>
+      <div class="metric-card strategy">
+        <div class="label">超额收益</div>
+        <div class="value ${colorVal(data.excess_return)}">${fmtPct(data.excess_return)}</div>
+        <div class="sub">vs 买入持有</div>
+      </div>
+      <div class="metric-card strategy">
+        <div class="label">年化收益</div>
+        <div class="value ${colorVal(m.annual_return * 100)}">${fmtPct(m.annual_return * 100)}</div>
+        <div class="sub">基准 ${fmtPct(b.annual_return)}</div>
+      </div>
+      <div class="metric-card strategy">
+        <div class="label">最大回撤</div>
+        <div class="value down">${(m.max_drawdown * 100).toFixed(2)}%</div>
+        <div class="sub">基准 ${b.max_drawdown.toFixed(2)}%</div>
+      </div>
+      <div class="metric-card strategy">
+        <div class="label">夏普比率</div>
+        <div class="value">${m.sharpe_ratio.toFixed(2)}</div>
+        <div class="sub">基准 ${b.sharpe_ratio.toFixed(2)}</div>
+      </div>
+      <div class="metric-card strategy">
+        <div class="label">波动率(年化)</div>
+        <div class="value">${((m.volatility||0) * 100).toFixed(1)}%</div>
+        <div class="sub">基准 ${((b.volatility||0) * 100).toFixed(1)}%</div>
+      </div>
+      <div class="metric-card strategy">
+        <div class="label">Calmar 比率</div>
+        <div class="value ${colorVal(m.calmar_ratio||0)}">${(m.calmar_ratio||0).toFixed(2)}</div>
+        <div class="sub">年化/最大回撤</div>
+      </div>
+      <div class="metric-card strategy">
+        <div class="label">Sortino 比率</div>
+        <div class="value ${colorVal(m.sortino_ratio||0)}">${(m.sortino_ratio||0).toFixed(2)}</div>
+        <div class="sub">下行风险调整</div>
+      </div>
+      <div class="metric-card strategy">
+        <div class="label">胜率</div>
+        <div class="value">${(m.win_rate * 100).toFixed(0)}%</div>
+        <div class="sub">${m.trade_count} 笔交易</div>
+      </div>
+      <div class="metric-card strategy">
+        <div class="label">盈亏比</div>
+        <div class="value">${m.profit_factor.toFixed(2)}:1</div>
+        <div class="sub">平均持仓 ${m.avg_holding_days.toFixed(0)}天</div>
+      </div>
+      <div class="metric-card strategy">
+        <div class="label">最大单笔盈利</div>
+        <div class="value up">+${m.max_win.toFixed(0)}</div>
+        <div class="sub">最大亏损 ${m.max_loss.toFixed(0)}</div>
+      </div>
+    </div>
+    <div class="chart-row one-col">
+      <div class="chart-box">
+        <h3>${data.name}(${data.symbol}) 价格走势与唐奇安通道</h3>
+        <div class="chart tall" id="chart_price"></div>
+      </div>
+    </div>
+    <div class="chart-row two-cols">
+      <div class="chart-box">
+        <h3>净值曲线对比</h3>
+        <div class="chart" id="chart_equity"></div>
+      </div>
+      <div class="chart-box">
+        <h3>回撤对比</h3>
+        <div class="chart" id="chart_drawdown"></div>
+      </div>
+    </div>
+    <div class="chart-row two-cols">
+      <div class="chart-box">
+        <h3>超额收益曲线</h3>
+        <div class="chart" id="chart_excess"></div>
+      </div>
+      <div class="chart-box">
+        <h3>仓位变化</h3>
+        <div class="chart short" id="chart_position"></div>
+      </div>
+    </div>
+    <div class="trade-table-box">
+      <h3>交易明细 (${data.trades.length} 笔)</h3>
+      <div class="table-wrapper">
+        <table>
+          <thead><tr>
+            <th>交易ID</th><th>方向</th><th>入场日期</th><th>入场价</th>
+            <th>离场日期</th><th>离场价</th><th>加仓次数</th>
+            <th>盈亏</th><th>盈亏%</th><th>离场原因</th>
+          </tr></thead>
+          <tbody>
+            ${data.trades.map(t => `
+              <tr>
+                <td>${t.trade_id}</td>
+                <td>${t.direction === 'LONG' ? '做多' : '做空'}</td>
+                <td>${t.entry_date}</td><td>${t.entry_price}</td>
+                <td>${t.exit_date}</td><td>${t.exit_price}</td><td>${t.max_units}</td>
+                <td class="${t.pnl >= 0 ? 'pnl-positive' : 'pnl-negative'}">${t.pnl >= 0 ? '+' : ''}${t.pnl.toFixed(0)}</td>
+                <td class="${t.pnl_pct >= 0 ? 'pnl-positive' : 'pnl-negative'}">${t.pnl_pct >= 0 ? '+' : ''}${t.pnl_pct.toFixed(2)}%</td>
+                <td>${t.exit_reason === 'STOP_LOSS' ? '止损' : t.exit_reason === 'EXIT_SIGNAL' ? '离场信号' : '期末平仓'}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+
+  setTimeout(() => {
+    renderPriceChart(data);
+    renderEquityChart(data);
+    renderDrawdownChart(data);
+    renderExcessChart(data);
+    renderPositionChart(data);
+  }, 50);
+}
+
+// ===== Render Compare Result =====
+function renderCompareResult(data) {
+  document.getElementById('compareEmpty').classList.add('hidden');
+  const content = document.getElementById('compareContent');
+  content.classList.remove('hidden');
+  const validResults = data.results.filter(r => !r.error);
+  const names = validResults.map(r => r.name);
+
+  content.innerHTML = `
+    <div class="summary-card">
+      <div class="icon">📝</div>
+      <div class="text">${data.summary}</div>
+    </div>
+    <div class="trade-table-box">
+      <h3>指标对比矩阵</h3>
+      <div class="table-wrapper" style="max-height:none;">
+        <table class="matrix-table">
+          <thead><tr><th style="text-align:left;">指标</th>${names.map(n => `<th>${n}</th>`).join('')}</tr></thead>
+          <tbody>${buildMatrixRows(data.comparison_matrix, names)}</tbody>
+        </table>
+      </div>
+    </div>
+    <div class="chart-row one-col">
+      <div class="chart-box">
+        <h3>归一化净值叠加（起点=1.0）</h3>
+        <div class="chart tall" id="chart_compare_equity"></div>
+      </div>
+    </div>
+    <div class="chart-row two-cols">
+      <div class="chart-box">
+        <h3>超额收益对比（vs 买入持有）</h3>
+        <div class="chart" id="chart_compare_excess"></div>
+      </div>
+      <div class="chart-box">
+        <h3>多维度雷达图</h3>
+        <div class="chart" id="chart_compare_radar"></div>
+      </div>
+    </div>`;
+
+  setTimeout(() => {
+    renderCompareEquityChart(validResults);
+    renderCompareExcessChart(validResults);
+    renderCompareRadarChart(validResults);
+  }, 50);
+}
+
+function buildMatrixRows(matrix, names) {
+  const metricLabels = {
+    total_return: '累计收益(%)', annual_return: '年化收益(%)', max_drawdown: '最大回撤(%)',
+    volatility: '波动率(%)', sharpe_ratio: '夏普比率', sortino_ratio: 'Sortino比率',
+    calmar_ratio: 'Calmar比率', win_rate: '胜率(%)', profit_factor: '盈亏比', trade_count: '交易次数',
+  };
+  const lowerBetter = new Set(['max_drawdown', 'volatility']);
+  let rows = '';
+  for (const [key, label] of Object.entries(metricLabels)) {
+    const vals = matrix[key] || [];
+    const validVals = vals.filter(v => v !== null);
+    if (validVals.length === 0) continue;
+    const best = lowerBetter.has(key) ? Math.min(...validVals) : Math.max(...validVals);
+    const worst = lowerBetter.has(key) ? Math.max(...validVals) : Math.min(...validVals);
+    rows += `<tr><td style="text-align:left;font-weight:600;">${label}</td>`;
+    vals.forEach(v => {
+      if (v === null) rows += `<td>-</td>`;
+      else if (v === best && validVals.length > 1) rows += `<td class="best">${v.toFixed(2)}</td>`;
+      else if (v === worst && validVals.length > 1) rows += `<td class="worst">${v.toFixed(2)}</td>`;
+      else rows += `<td>${v.toFixed(2)}</td>`;
+    });
+    rows += `</tr>`;
+  }
+  return rows;
+}
+
+// ===== Chart Renderers =====
+function getChart(id) {
+  const el = document.getElementById(id);
+  if (!el) return null;
+  if (typeof echarts === 'undefined') {
+    showError('图表库加载失败', 'ECharts 未能从 /static/echarts.min.js 加载。请确认后端已启动且 static 目录包含该文件（重启服务后刷新页面重试）。');
+    return null;
+  }
+  if (charts[id]) charts[id].dispose();
+  charts[id] = echarts.init(el);
+  return charts[id];
+}
+
+function renderPriceChart(data) {
+  const chart = getChart('chart_price');
+  if (!chart) return;
+  const dates = data.price_data.map(d => d.date);
+  const closes = data.price_data.map(d => d.close);
+  const upper = data.price_data.map(d => d.entry_upper);
+  const lower = data.price_data.map(d => d.entry_lower);
+  const buyMarkers = data.buy_points.map(p => ({
+    coord: [p.date, p.price], itemStyle: { color: '#f56c6c' }, symbol: 'triangle', symbolSize: 10,
+  }));
+  const sellMarkers = data.sell_points.map(p => ({
+    coord: [p.date, p.price], itemStyle: { color: p.reason === 'STOP_LOSS' ? '#e6a23c' : '#67c23a' }, symbol: 'pin', symbolSize: 10,
+  }));
+  chart.setOption({
+    tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
+    legend: { data: ['收盘价', '通道上轨', '通道下轨'], top: 0 },
+    grid: { left: 60, right: 30, top: 40, bottom: 60 },
+    xAxis: { type: 'category', data: dates, axisLabel: { fontSize: 10 } },
+    yAxis: { type: 'value', scale: true, axisLabel: { fontSize: 10 } },
+    dataZoom: [{ type: 'inside', start: 0, end: 100 }, { type: 'slider', start: 0, end: 100, height: 20, bottom: 10 }],
+    series: [
+      { name: '收盘价', type: 'line', data: closes, lineStyle: { width: 1.5, color: '#409eff' }, showSymbol: false,
+        markPoint: { data: [...buyMarkers, ...sellMarkers] } },
+      { name: '通道上轨', type: 'line', data: upper, lineStyle: { width: 1, color: '#f56c6c', type: 'dashed', opacity: 0.6 }, showSymbol: false, connectNulls: false },
+      { name: '通道下轨', type: 'line', data: lower, lineStyle: { width: 1, color: '#67c23a', type: 'dashed', opacity: 0.6 }, showSymbol: false, connectNulls: false },
+    ],
+  });
+}
+
+function renderEquityChart(data) {
+  const chart = getChart('chart_equity');
+  if (!chart) return;
+  const sDates = data.equity_curve.map(d => d.date);
+  const sEquity = data.equity_curve.map(d => d.equity);
+  const bEquity = data.benchmark_equity_curve.map(d => d.equity);
+  chart.setOption({
+    tooltip: { trigger: 'axis', valueFormatter: v => v ? v.toLocaleString(undefined, {maximumFractionDigits: 0}) : '-' },
+    legend: { data: ['海龟策略', '买入持有'], top: 0 },
+    grid: { left: 70, right: 30, top: 40, bottom: 30 },
+    xAxis: { type: 'category', data: sDates, axisLabel: { fontSize: 10 } },
+    yAxis: { type: 'value', scale: true, axisLabel: { fontSize: 10 } },
+    series: [
+      { name: '海龟策略', type: 'line', data: sEquity, lineStyle: { width: 2, color: '#409eff' }, areaStyle: { color: 'rgba(64,158,255,0.08)' }, showSymbol: false },
+      { name: '买入持有', type: 'line', data: bEquity, lineStyle: { width: 1.5, color: '#909399', type: 'dashed' }, showSymbol: false },
+    ],
+  });
+}
+
+function renderDrawdownChart(data) {
+  const chart = getChart('chart_drawdown');
+  if (!chart) return;
+  const sDates = data.drawdown_curve.map(d => d.date);
+  const sDD = data.drawdown_curve.map(d => d.drawdown);
+  const bDD = data.benchmark_drawdown_curve.map(d => d.drawdown);
+  chart.setOption({
+    tooltip: { trigger: 'axis', valueFormatter: v => v ? v.toFixed(2) + '%' : '-' },
+    legend: { data: ['策略回撤', '基准回撤'], top: 0 },
+    grid: { left: 60, right: 30, top: 40, bottom: 30 },
+    xAxis: { type: 'category', data: sDates, axisLabel: { fontSize: 10 } },
+    yAxis: { type: 'value', axisLabel: { fontSize: 10, formatter: '{value}%' } },
+    series: [
+      { name: '策略回撤', type: 'line', data: sDD, lineStyle: { width: 1.5, color: '#f56c6c' }, areaStyle: { color: 'rgba(245,108,108,0.15)' }, showSymbol: false },
+      { name: '基准回撤', type: 'line', data: bDD, lineStyle: { width: 1, color: '#909399', type: 'dashed' }, showSymbol: false },
+    ],
+  });
+}
+
+function renderExcessChart(data) {
+  const chart = getChart('chart_excess');
+  if (!chart) return;
+  const dates = data.excess_curve.map(d => d.date);
+  const values = data.excess_curve.map(d => d.excess);
+  chart.setOption({
+    tooltip: { trigger: 'axis', valueFormatter: v => v ? v.toLocaleString(undefined, {maximumFractionDigits: 0}) : '-' },
+    grid: { left: 70, right: 30, top: 20, bottom: 30 },
+    xAxis: { type: 'category', data: dates, axisLabel: { fontSize: 10 } },
+    yAxis: { type: 'value', axisLabel: { fontSize: 10 } },
+    series: [{
+      type: 'line', data: values, lineStyle: { width: 1.5, color: '#e6a23c' },
+      areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(230,162,60,0.3)' }, { offset: 1, color: 'rgba(230,162,60,0.02)' }]) },
+      showSymbol: false,
+    }],
+  });
+}
+
+function renderPositionChart(data) {
+  const chart = getChart('chart_position');
+  if (!chart) return;
+  const dates = data.position_data.map(d => d.date);
+  const units = data.position_data.map(d => d.units);
+  chart.setOption({
+    tooltip: { trigger: 'axis' },
+    grid: { left: 50, right: 30, top: 20, bottom: 30 },
+    xAxis: { type: 'category', data: dates, axisLabel: { fontSize: 10 } },
+    yAxis: { type: 'value', minInterval: 1, axisLabel: { fontSize: 10 } },
+    series: [{ type: 'bar', data: units, itemStyle: { color: '#409eff' } }],
+  });
+}
+
+function renderCompareEquityChart(results) {
+  const chart = getChart('chart_compare_equity');
+  if (!chart) return;
+  let maxLen = 0, dates = [];
+  results.forEach(r => { if (r.normalized_equity.length > maxLen) { maxLen = r.normalized_equity.length; dates = r.normalized_equity.map(d => d.date); } });
+  const series = results.map(r => ({ name: r.name, type: 'line', data: r.normalized_equity.map(d => d.equity), showSymbol: false, lineStyle: { width: 1.5 } }));
+  chart.setOption({
+    tooltip: { trigger: 'axis' },
+    legend: { top: 0, data: results.map(r => r.name) },
+    grid: { left: 60, right: 30, top: 40, bottom: 60 },
+    xAxis: { type: 'category', data: dates, axisLabel: { fontSize: 10 } },
+    yAxis: { type: 'value', scale: true, axisLabel: { fontSize: 10 } },
+    dataZoom: [{ type: 'inside', start: 0, end: 100 }, { type: 'slider', start: 0, end: 100, height: 20, bottom: 10 }],
+    series: series,
+  });
+}
+
+function renderCompareExcessChart(results) {
+  const chart = getChart('chart_compare_excess');
+  if (!chart) return;
+  const names = results.map(r => r.name);
+  const values = results.map(r => r.excess_return);
+  const colors = values.map(v => v >= 0 ? '#f56c6c' : '#67c23a');
+  chart.setOption({
+    tooltip: { trigger: 'axis', valueFormatter: v => v ? v.toFixed(2) + '%' : '-' },
+    grid: { left: 60, right: 30, top: 20, bottom: 40 },
+    xAxis: { type: 'category', data: names, axisLabel: { fontSize: 11 } },
+    yAxis: { type: 'value', axisLabel: { fontSize: 10, formatter: '{value}%' } },
+    series: [{ type: 'bar', data: values.map((v, i) => ({ value: v, itemStyle: { color: colors[i] } })), label: { show: true, position: 'top', formatter: '{c}%', fontSize: 11 } }],
+  });
+}
+
+function renderCompareRadarChart(results) {
+  const chart = getChart('chart_compare_radar');
+  if (!chart) return;
+  const indicators = [
+    { name: '累计收益', max: Math.max(...results.map(r => Math.abs(r.strategy_metrics.total_return * 100))) * 1.2 || 100 },
+    { name: '年化收益', max: Math.max(...results.map(r => Math.abs(r.strategy_metrics.annual_return * 100))) * 1.2 || 100 },
+    { name: '夏普比率', max: Math.max(...results.map(r => Math.abs(r.strategy_metrics.sharpe_ratio))) * 1.2 || 3 },
+    { name: '胜率', max: 100 },
+    { name: '盈亏比', max: Math.max(...results.map(r => Math.abs(r.strategy_metrics.profit_factor))) * 1.2 || 5 },
+    { name: '交易次数', max: Math.max(...results.map(r => r.strategy_metrics.trade_count)) * 1.2 || 50 },
+  ];
+  const series_data = results.map(r => ({
+    name: r.name,
+    value: [r.strategy_metrics.total_return * 100, r.strategy_metrics.annual_return * 100, r.strategy_metrics.sharpe_ratio, r.strategy_metrics.win_rate * 100, r.strategy_metrics.profit_factor, r.strategy_metrics.trade_count],
+  }));
+  chart.setOption({
+    tooltip: {}, legend: { top: 0, data: results.map(r => r.name) },
+    radar: { indicator: indicators, radius: '65%' },
+    series: [{ type: 'radar', data: series_data, areaStyle: { opacity: 0.1 } }],
+  });
+}
+
+// ===== Utils =====
+function showLoading(show) { document.getElementById('loadingOverlay').classList.toggle('hidden', !show); }
+function formatNetworkError(e) {
+  const msg = e && e.message ? e.message : String(e);
+  if (msg.includes('Failed to fetch') || msg.includes('NetworkError') || msg.includes('net::ERR')) {
+    return escapeHtml(msg) + '\n\n可能原因与解决：\n' +
+      '1. 请确认后端服务已启动：在 turtle_backtest_dashboard 目录下运行 python backend/main.py\n' +
+      '2. 请确认访问地址是 http://localhost:8000，而不是双击打开的 HTML 文件（file:// 协议）。\n' +
+      '3. 若端口被占用，请检查终端日志，确认 uvicorn 正在监听 0.0.0.0:8000。';
+  }
+  return escapeHtml(msg);
+}
+
+function escapeHtml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function copySummary() {
+  const text = document.getElementById('summaryText').textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.querySelector('.copy-btn');
+    const orig = btn.textContent;
+    btn.textContent = '已复制';
+    setTimeout(() => btn.textContent = orig, 1500);
+  });
+}
+</script>
+</body>
+</html>

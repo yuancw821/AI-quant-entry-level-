@@ -1,0 +1,47 @@
+[
+  {
+    "symbol": "300308.SZ",
+    "name": "中际旭创",
+    "industry": "通信-光模块",
+    "data_start": "2021-07-27",
+    "data_end": "2026-07-10",
+    "last_price": 1093.98,
+    "completeness": 1.0
+  },
+  {
+    "symbol": "002594.SZ",
+    "name": "比亚迪",
+    "industry": "汽车-新能源汽车",
+    "data_start": "2021-07-27",
+    "data_end": "2026-07-10",
+    "last_price": 90.0,
+    "completeness": 1.0
+  },
+  {
+    "symbol": "600519.SH",
+    "name": "贵州茅台",
+    "industry": "食品饮料-白酒",
+    "data_start": "2021-07-27",
+    "data_end": "2026-07-10",
+    "last_price": 1204.98,
+    "completeness": 1.0
+  },
+  {
+    "symbol": "600436.SH",
+    "name": "片仔癀",
+    "industry": "医药-中药",
+    "data_start": "2021-07-27",
+    "data_end": "2026-07-10",
+    "last_price": 117.05,
+    "completeness": 1.0
+  },
+  {
+    "symbol": "300502.SZ",
+    "name": "新易盛",
+    "industry": "通信-光模块",
+    "data_start": "2021-07-27",
+    "data_end": "2026-07-10",
+    "last_price": 523.05,
+    "completeness": 1.0
+  }
+]
