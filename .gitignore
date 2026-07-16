@@ -4,6 +4,7 @@ __pycache__/
 .DS_Store
 ~*.html
 *.py
+!task5/app.py
 .ipynb_checkpoints/
 .~*
 task1/
