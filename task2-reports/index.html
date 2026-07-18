@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>中际旭创专题分析 · 报告导航</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: radial-gradient(ellipse at top, #1a2b4a 0%, #0d1525 60%, #070b15 100%);
+    min-height: 100vh; color: #e8eef7; padding: 48px 24px 64px;
+  }
+  .wrap { max-width: 1000px; margin: 0 auto; }
+  .back { display: inline-block; color: #6ea8ff; text-decoration: none; font-size: 14px; margin-bottom: 28px; }
+  .back:hover { text-decoration: underline; }
+  .hero { text-align: center; margin-bottom: 44px; }
+  .hero h1 { font-size: 40px; font-weight: 800; margin-bottom: 12px; background: linear-gradient(135deg,#fff,#8fb4ff); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  .hero p { font-size: 16px; color: #9fb2cd; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; }
+  .card {
+    display: block; text-decoration: none; color: inherit;
+    background: linear-gradient(160deg, rgba(30,46,78,0.7), rgba(18,28,48,0.7));
+    border: 1px solid rgba(80,130,200,0.18); border-radius: 16px; padding: 30px 26px;
+    transition: transform 0.25s, border-color 0.25s, box-shadow 0.25s;
+  }
+  .card:hover { transform: translateY(-4px); border-color: rgba(110,168,255,0.5); box-shadow: 0 16px 40px rgba(0,0,0,0.4); }
+  .card .emoji { font-size: 38px; margin-bottom: 16px; }
+  .card h3 { font-size: 21px; font-weight: 700; color: #fff; margin-bottom: 10px; }
+  .card .desc { font-size: 14px; color: #9fb2cd; line-height: 1.65; margin-bottom: 18px; }
+  .card .meta { display: flex; gap: 10px; flex-wrap: wrap; }
+  .tag { font-size: 11px; padding: 3px 10px; border-radius: 12px; background: rgba(110,168,255,0.14); color: #8fb4ff; border: 1px solid rgba(110,168,255,0.25); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a href="../index.html" class="back">← 返回作品集首页</a>
+  <div class="hero">
+    <h1>中际旭创（300308）专题分析</h1>
+    <p>3 份深度分析报告 · 技术面 / 基本面 / 同业对比</p>
+  </div>
+  <div class="grid">
+    <a class="card" href="tech-analysis.html">
+      <div class="emoji">📈</div>
+      <h3>技术指标分析</h3>
+      <p class="desc">基于 MACD、KDJ、RSI、布林带等技术指标，对中际旭创进行趋势、动量与超买超卖分析，含买卖信号识别。</p>
+      <div class="meta"><span class="tag">技术面</span><span class="tag">指标分析</span></div>
+    </a>
+    <a class="card" href="investment-report.html">
+      <div class="emoji">💰</div>
+      <h3>投资分析报告</h3>
+      <p class="desc">按金融机构行研方法论撰写，涵盖公司概况、行业格局、财务分析、估值模型与投资建议，完整研报级输出。</p>
+      <div class="meta"><span class="tag">基本面</span><span class="tag">研报</span><span class="tag">估值</span></div>
+    </a>
+    <a class="card" href="comparison.html">
+      <div class="emoji">⚔️</div>
+      <h3>vs 新易盛 对比分析</h3>
+      <p class="desc">中际旭创与新易盛（光模块同业）多维度对比：业务结构、财务指标、估值水平与成长性，定位竞争格局。</p>
+      <div class="meta"><span class="tag">同业对比</span><span class="tag">光模块</span></div>
+    </a>
+  </div>
+</div>
+</body>
+</html>

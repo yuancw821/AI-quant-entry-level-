@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>股票机器学习训练平台</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background: #f5f5f0; color: #2c2c2a; font-size: 14px; line-height: 1.6; }
+
+.header { background: #fff; border-bottom: 0.5px solid #d3d1c7; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; }
+.header h1 { font-size: 18px; font-weight: 500; color: #2c2c2a; }
+.header .data-tag { font-size: 12px; color: #888780; background: #f1efe8; padding: 4px 12px; border-radius: 6px; }
+
+.container { display: flex; gap: 16px; padding: 16px 24px; max-width: 1600px; margin: 0 auto; }
+.sidebar { width: 280px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px; }
+.main { flex: 1; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+.card { background: #fff; border: 0.5px solid #d3d1c7; border-radius: 12px; padding: 20px; }
+.card-title { font-size: 14px; font-weight: 500; color: #2c2c2a; margin-bottom: 14px; }
+
+.model-options { display: flex; flex-direction: column; gap: 8px; }
+.model-option { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 0.5px solid #d3d1c7; border-radius: 8px; cursor: pointer; transition: all 0.15s; }
+.model-option:hover { border-color: #378add; background: #e6f1fb; }
+.model-option.active { border-color: #378add; background: #e6f1fb; }
+.model-option input { display: none; }
+.model-option .radio-dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #b4b2a9; flex-shrink: 0; position: relative; transition: all 0.15s; }
+.model-option.active .radio-dot { border-color: #378add; }
+.model-option.active .radio-dot::after { content: ''; position: absolute; top: 2px; left: 2px; width: 8px; height: 8px; border-radius: 50%; background: #378add; }
+.model-option .model-name { font-size: 13px; font-weight: 500; }
+.model-option .model-desc { font-size: 11px; color: #888780; }
+
+.param-group { display: flex; flex-direction: column; gap: 12px; }
+.param-item { display: flex; flex-direction: column; gap: 4px; }
+.param-label { font-size: 12px; color: #5f5e5a; display: flex; justify-content: space-between; }
+.param-label .param-value { color: #378add; font-weight: 500; }
+.param-item input[type="range"] { width: 100%; height: 4px; -webkit-appearance: none; background: #e1e0d8; border-radius: 2px; outline: none; }
+.param-item input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #378add; cursor: pointer; }
+.param-item select { padding: 6px 8px; border: 0.5px solid #d3d1c7; border-radius: 6px; font-size: 12px; background: #fff; color: #2c2c2a; }
+
+.btn-train { width: 100%; padding: 12px; background: #378add; color: #fff; border: none; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; transition: background 0.15s; }
+.btn-train:hover { background: #185fa5; }
+.btn-train:disabled { background: #b4b2a9; cursor: not-allowed; }
+.btn-train.loading { background: #b4b2a9; }
+
+.btn-secondary { width: 100%; padding: 10px; background: #fff; color: #378add; border: 0.5px solid #378add; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.15s; }
+.btn-secondary:hover { background: #e6f1fb; }
+.btn-secondary:disabled { color: #b4b2a9; border-color: #d3d1c7; cursor: not-allowed; background: #f5f5f0; }
+.btn-secondary.danger { color: #d85a30; border-color: #d85a30; }
+.btn-secondary.danger:hover { background: #fdf0eb; }
+.sidebar-btns { display: flex; flex-direction: column; gap: 8px; }
+
+.data-overview { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.overview-item { background: #f1efe8; border-radius: 8px; padding: 12px; }
+.overview-item .label { font-size: 11px; color: #888780; margin-bottom: 4px; }
+.overview-item .value { font-size: 20px; font-weight: 500; color: #2c2c2a; }
+
+.metrics-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.metric-card { background: #f1efe8; border-radius: 8px; padding: 14px; text-align: center; }
+.metric-card .metric-label { font-size: 11px; color: #888780; margin-bottom: 4px; }
+.metric-card .metric-value { font-size: 24px; font-weight: 500; color: #3c3489; }
+.metric-card .metric-value.green { color: #0f6e56; }
+
+.charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.chart-container { position: relative; height: 300px; }
+
+.cm-table { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.cm-grid { display: grid; grid-template-columns: 60px 1fr 1fr; grid-template-rows: 30px 1fr 1fr; gap: 2px; width: 100%; max-width: 360px; }
+.cm-grid .cm-header { display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 500; color: #5f5e5a; }
+.cm-grid .cm-row-label { display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 500; color: #5f5e5a; writing-mode: vertical-lr; transform: rotate(180deg); }
+.cm-cell { border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px; transition: all 0.3s; }
+.cm-cell .cm-count { font-size: 22px; font-weight: 500; }
+.cm-cell .cm-label { font-size: 10px; margin-top: 2px; }
+.cm-cell.tn { background: #5dcaa5; color: #04342c; }
+.cm-cell.tp { background: #5dcaa5; color: #04342c; }
+.cm-cell.fp { background: #f0997b; color: #4a1b0c; }
+.cm-cell.fn { background: #f0997b; color: #4a1b0c; }
+
+.compare-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.compare-table th { text-align: left; padding: 8px 12px; border-bottom: 1px solid #d3d1c7; color: #888780; font-weight: 500; }
+.compare-table td { padding: 8px 12px; border-bottom: 0.5px solid #e1e0d8; }
+.compare-table tr:hover { background: #f8f7f3; }
+.compare-table .best { color: #0f6e56; font-weight: 500; }
+
+.fi-chart { position: relative; height: 280px; }
+
+.comparison-card { display: none; }
+.comparison-card.show { display: block; }
+.comp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.comp-table th { text-align: center; padding: 10px 8px; border-bottom: 1px solid #d3d1c7; color: #888780; font-weight: 500; }
+.comp-table th:first-child { text-align: left; }
+.comp-table td { padding: 10px 8px; border-bottom: 0.5px solid #e1e0d8; text-align: center; }
+.comp-table td:first-child { text-align: left; font-weight: 500; }
+.comp-table .best { color: #0f6e56; font-weight: 600; background: #e8f6f0; border-radius: 4px; }
+.comp-bar-chart-container { position: relative; height: 340px; }
+.comp-radar-container { position: relative; height: 340px; }
+.comp-charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+.model-badge { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+
+.loading-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.8); z-index: 9999; align-items: center; justify-content: center; }
+.loading-overlay.show { display: flex; }
+.spinner { width: 40px; height: 40px; border: 3px solid #e1e0d8; border-top-color: #378add; border-radius: 50%; animation: spin 0.8s linear infinite; }
+.loading-text { margin-top: 12px; font-size: 14px; color: #5f5e5a; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px; color: #888780; text-align: center; }
+.empty-state .icon { font-size: 36px; margin-bottom: 8px; }
+
+.result-section { display: none; }
+.result-section.show { display: flex; flex-direction: column; gap: 16px; }
+
+@media (max-width: 1024px) {
+  .container { flex-direction: column; }
+  .sidebar { width: 100%; }
+  .charts-row { grid-template-columns: 1fr; }
+  .comp-charts-row { grid-template-columns: 1fr; }
+  .metrics-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* === GitHub Pages 静态展示横幅 === */
+.ghpages-banner {
+  position: sticky; top: 0; z-index: 9999;
+  background: linear-gradient(90deg, #d85a30 0%, #e6a23c 100%);
+  color: #fff; text-align: center; padding: 12px 20px;
+  font-size: 13px; line-height: 1.5; font-weight: 500;
+  box-shadow: 0 2px 12px rgba(216,90,48,0.35);
+}
+.ghpages-banner strong { font-weight: 700; }
+.ghpages-banner a { color: #fff; text-decoration: underline; }
+.ghpages-banner .close { float: right; cursor: pointer; font-size: 16px; opacity: 0.8; margin-left: 12px; }
+.ghpages-banner .close:hover { opacity: 1; }
+/* 后端不可用时禁用训练按钮 */
+body.backend-offline .btn-train { background: #b4b2a9 !important; cursor: not-allowed !important; }
+body.backend-offline .btn-secondary { color: #b4b2a9 !important; border-color: #d3d1c7 !important; cursor: not-allowed !important; }
+
+</style>
+</head>
+<body>
+
+<div class="ghpages-banner" id="ghBanner">
+  <span class="close" onclick="this.parentElement.style.display='none'">×</span>
+  <strong>⚠️ 界面展示模式</strong> — 此训练平台依赖 Flask 后端，GitHub Pages 仅展示界面，<strong>训练/预测功能不可用</strong>。
+  完整功能请克隆 <a href="https://github.com/yuancw821/AI-quant-entry-level-" target="_blank">源码仓库</a> 后本地运行 <code>python app.py</code>。
+</div>
+
+
+<div class="header">
+  <h1>股票机器学习训练平台</h1>
+  <span class="data-tag" id="dataTag">数据加载中...</span>
+</div>
+
+<div class="container">
+  <div class="sidebar">
+    <div class="card">
+      <div class="card-title">模型选择</div>
+      <div class="model-options" id="modelOptions">
+        <label class="model-option active" data-model="logistic_regression">
+          <input type="radio" name="model" value="logistic_regression" checked>
+          <span class="radio-dot"></span>
+          <div>
+            <div class="model-name">逻辑回归</div>
+            <div class="model-desc">Logistic Regression</div>
+          </div>
+        </label>
+        <label class="model-option" data-model="decision_tree">
+          <input type="radio" name="model" value="decision_tree">
+          <span class="radio-dot"></span>
+          <div>
+            <div class="model-name">决策树</div>
+            <div class="model-desc">Decision Tree</div>
+          </div>
+        </label>
+        <label class="model-option" data-model="random_forest">
+          <input type="radio" name="model" value="random_forest">
+          <span class="radio-dot"></span>
+          <div>
+            <div class="model-name">随机森林</div>
+            <div class="model-desc">Random Forest</div>
+          </div>
+        </label>
+        <label class="model-option" data-model="xgboost">
+          <input type="radio" name="model" value="xgboost">
+          <span class="radio-dot"></span>
+          <div>
+            <div class="model-name">XGBoost</div>
+            <div class="model-desc">Gradient Boosting</div>
+          </div>
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">超参数配置</div>
+      <div class="param-group" id="paramGroup"></div>
+    </div>
+
+    <div class="sidebar-btns">
+      <button class="btn-train" id="btnTrain" onclick="startTraining()">开始训练</button>
+      <button class="btn-secondary" id="btnTrainAll" onclick="startTrainingAll()">一键训练全部模型</button>
+      <button class="btn-secondary danger" id="btnClearComp" onclick="clearComparison()">清空对比数据</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="card">
+      <div class="card-title">数据概览</div>
+      <div class="data-overview" id="dataOverview"></div>
+    </div>
+
+    <div class="empty-state" id="emptyState">
+      <div class="icon">&#128202;</div>
+      <div>选择模型并点击「开始训练」查看评估结果</div>
+    </div>
+
+    <div class="result-section" id="resultSection">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+          <div class="card-title" style="margin-bottom:0;">评估指标 — 测试集</div>
+          <span style="font-size:12px;color:#888780;" id="trainTime"></span>
+        </div>
+        <div class="metrics-grid" id="metricsGrid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">混淆矩阵 & ROC曲线</div>
+        <div class="charts-row">
+          <div>
+            <div class="cm-table" id="confusionMatrix"></div>
+          </div>
+          <div class="chart-container">
+            <canvas id="rocChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">三集指标对比</div>
+        <table class="compare-table" id="compareTable">
+          <thead>
+            <tr>
+              <th>数据集</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th><th>AUC</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="card" id="featureCard" style="display:none;">
+        <div class="card-title">特征重要性</div>
+        <div class="fi-chart">
+          <canvas id="fiChart"></canvas>
+        </div>
+      </div>
+
+      <div class="card comparison-card" id="comparisonCard">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+          <div class="card-title" style="margin-bottom:0;">模型性能对比</div>
+          <span style="font-size:12px;color:#888780;" id="compCount"></span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="comp-table" id="compTable">
+            <thead>
+              <tr>
+                <th>模型</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th><th>AUC</th><th>训练耗时</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="comp-charts-row">
+          <div>
+            <div style="font-size:13px;font-weight:500;color:#5f5e5a;margin-bottom:8px;">指标柱状图对比</div>
+            <div class="comp-bar-chart-container">
+              <canvas id="compBarChart"></canvas>
+            </div>
+          </div>
+          <div>
+            <div style="font-size:13px;font-weight:500;color:#5f5e5a;margin-bottom:8px;">雷达图对比</div>
+            <div class="comp-radar-container">
+              <canvas id="compRadarChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="loading-overlay" id="loadingOverlay">
+  <div style="text-align:center;">
+    <div class="spinner"></div>
+    <div class="loading-text" id="loadingText">模型训练中...</div>
+  </div>
+</div>
+
+<script>
+const PARAM_CONFIGS = {
+  logistic_regression: [
+    { key: "C", label: "C (正则化倒数)", type: "select", options: ["0.01","0.1","1.0","10","100"], default: "1.0" },
+    { key: "max_iter", label: "最大迭代次数", type: "range", min: 100, max: 3000, step: 100, default: 1000 }
+  ],
+  decision_tree: [
+    { key: "max_depth", label: "树最大深度", type: "range", min: 2, max: 20, step: 1, default: 5 },
+    { key: "min_samples_split", label: "分裂最小样本数", type: "range", min: 2, max: 50, step: 1, default: 2 },
+    { key: "min_samples_leaf", label: "叶节点最小样本数", type: "range", min: 1, max: 20, step: 1, default: 1 }
+  ],
+  random_forest: [
+    { key: "n_estimators", label: "树数量", type: "range", min: 10, max: 300, step: 10, default: 100 },
+    { key: "max_depth", label: "树最大深度", type: "range", min: 2, max: 30, step: 1, default: 8 },
+    { key: "min_samples_split", label: "分裂最小样本数", type: "range", min: 2, max: 50, step: 1, default: 2 }
+  ],
+  xgboost: [
+    { key: "n_estimators", label: "树数量", type: "range", min: 10, max: 300, step: 10, default: 100 },
+    { key: "max_depth", label: "树最大深度", type: "range", min: 2, max: 15, step: 1, default: 6 },
+    { key: "learning_rate", label: "学习率", type: "range", min: 0.01, max: 0.5, step: 0.01, default: 0.1 },
+    { key: "subsample", label: "行采样比例", type: "range", min: 0.5, max: 1.0, step: 0.05, default: 0.8 }
+  ]
+};
+
+const MODEL_LABELS = {
+  logistic_regression: "逻辑回归",
+  decision_tree: "决策树",
+  random_forest: "随机森林",
+  xgboost: "XGBoost"
+};
+
+const ROC_COLORS = ["#378ADD", "#534AB7", "#1D9E75", "#D85A30"];
+let rocChart = null;
+let fiChart = null;
+let rocModels = [];
+let trainedModels = [];
+let compBarChart = null;
+let compRadarChart = null;
+
+let currentModel = "logistic_regression";
+
+document.querySelectorAll(".model-option").forEach(el => {
+  el.addEventListener("click", () => {
+    document.querySelectorAll(".model-option").forEach(o => o.classList.remove("active"));
+    el.classList.add("active");
+    el.querySelector("input").checked = true;
+    currentModel = el.dataset.model;
+    renderParams();
+  });
+});
+
+function renderParams() {
+  const configs = PARAM_CONFIGS[currentModel];
+  const group = document.getElementById("paramGroup");
+  group.innerHTML = "";
+  configs.forEach(cfg => {
+    const item = document.createElement("div");
+    item.className = "param-item";
+    if (cfg.type === "range") {
+      item.innerHTML = `
+        <div class="param-label"><span>${cfg.label}</span><span class="param-value" id="val-${cfg.key}">${cfg.default}</span></div>
+        <input type="range" min="${cfg.min}" max="${cfg.max}" step="${cfg.step}" value="${cfg.default}" id="param-${cfg.key}" oninput="document.getElementById('val-${cfg.key}').textContent=this.value">
+      `;
+    } else {
+      item.innerHTML = `
+        <div class="param-label"><span>${cfg.label}</span></div>
+        <select id="param-${cfg.key}">${cfg.options.map(o => `<option value="${o}" ${o===cfg.default?"selected":""}>${o}</option>`).join("")}</select>
+      `;
+    }
+    group.appendChild(item);
+  });
+}
+
+function getParams() {
+  const configs = PARAM_CONFIGS[currentModel];
+  const params = {};
+  configs.forEach(cfg => {
+    const el = document.getElementById("param-" + cfg.key);
+    let val = el.value;
+    if (cfg.type === "range") {
+      val = parseFloat(val);
+      if (Number.isInteger(cfg.step)) val = parseInt(val);
+    } else {
+      val = parseFloat(val);
+    }
+    params[cfg.key] = val;
+  });
+  return params;
+}
+
+async function loadDataInfo() {
+  try {
+    const resp = await fetch("/api/data_info");
+    const data = await resp.json();
+    document.getElementById("dataTag").textContent = `数据: model_data_stock.csv | ${data.total_samples} 样本 | ${data.num_features} 特征`;
+    const overview = document.getElementById("dataOverview");
+    overview.innerHTML = `
+      <div class="overview-item"><div class="label">总样本数</div><div class="value">${data.total_samples.toLocaleString()}</div></div>
+      <div class="overview-item"><div class="label">特征数</div><div class="value">${data.num_features}</div></div>
+      <div class="overview-item"><div class="label">Y=True</div><div class="value">${data.label_distribution.True.toLocaleString()}</div></div>
+      <div class="overview-item"><div class="label">Y=False</div><div class="value">${data.label_distribution.False.toLocaleString()}</div></div>
+      <div class="overview-item"><div class="label">训练集 (70%)</div><div class="value">${data.split_info.train.toLocaleString()}</div></div>
+      <div class="overview-item"><div class="label">验证集 (15%)</div><div class="value">${data.split_info.validation.toLocaleString()}</div></div>
+      <div class="overview-item"><div class="label">测试集 (15%)</div><div class="value">${data.split_info.test.toLocaleString()}</div></div>
+      <div class="overview-item"><div class="label">时间跨度</div><div class="value" style="font-size:13px;">${data.dates.length} 个季度</div></div>
+    `;
+  } catch (e) {
+    console.error("Failed to load data info:", e);
+  }
+}
+
+async function startTraining() {
+  const btn = document.getElementById("btnTrain");
+  btn.disabled = true;
+  btn.classList.add("loading");
+  btn.textContent = "训练中...";
+  document.getElementById("loadingOverlay").classList.add("show");
+  document.getElementById("loadingText").textContent = `${MODEL_LABELS[currentModel]} 训练中...`;
+
+  try {
+    const resp = await fetch("/api/train", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model_type: currentModel, params: getParams() })
+    });
+    const text = await resp.text();
+    let data;
+    try {
+      data = JSON.parse(text.replace(/\bNaN\b/g, "null").replace(/\bInfinity\b/g, "null").replace(/\b-Infinity\b/g, "null"));
+    } catch (parseErr) {
+      alert("响应解析失败: " + parseErr.message + "\n请检查后端日志");
+      return;
+    }
+
+    if (data.status === "error") {
+      alert("训练失败: " + data.message);
+      return;
+    }
+
+    document.getElementById("emptyState").style.display = "none";
+    document.getElementById("resultSection").classList.add("show");
+    renderResults(data);
+  } catch (e) {
+    alert("请求失败: " + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.classList.remove("loading");
+    btn.textContent = "开始训练";
+    document.getElementById("loadingOverlay").classList.remove("show");
+  }
+}
+
+function formatMetric(v) {
+  if (v === null || v === undefined || Number.isNaN(v)) return "N/A";
+  return (v * 100).toFixed(1) + "%";
+}
+
+function renderResults(data) {
+  const test = data.metrics.test;
+  document.getElementById("trainTime").textContent = `训练耗时: ${data.training_time_sec}s`;
+
+  const metricsGrid = document.getElementById("metricsGrid");
+  const metrics = [
+    { label: "Accuracy", value: test.accuracy },
+    { label: "Precision", value: test.precision },
+    { label: "Recall", value: test.recall },
+    { label: "F1-Score", value: test.f1 },
+    { label: "AUC", value: test.auc }
+  ];
+  metricsGrid.innerHTML = metrics.map(m => `
+    <div class="metric-card">
+      <div class="metric-label">${m.label}</div>
+      <div class="metric-value ${(m.value || 0) >= 0.7 ? "green" : ""}">${formatMetric(m.value)}</div>
+    </div>
+  `).join("");
+
+  const cm = data.confusion_matrix;
+  const cmEl = document.getElementById("confusionMatrix");
+  cmEl.innerHTML = `
+    <div style="font-size:12px;color:#888780;margin-bottom:8px;">预测结果</div>
+    <div class="cm-grid">
+      <div></div>
+      <div class="cm-header">False (0)</div>
+      <div class="cm-header">True (1)</div>
+      <div class="cm-row-label">False</div>
+      <div class="cm-cell tn"><div class="cm-count">${cm.tn}</div><div class="cm-label">TN</div></div>
+      <div class="cm-cell fp"><div class="cm-count">${cm.fp}</div><div class="cm-label">FP</div></div>
+      <div class="cm-row-label">True</div>
+      <div class="cm-cell fn"><div class="cm-count">${cm.fn}</div><div class="cm-label">FN</div></div>
+      <div class="cm-cell tp"><div class="cm-count">${cm.tp}</div><div class="cm-label">TP</div></div>
+    </div>
+  `;
+
+  renderROC(data);
+  renderCompareTable(data);
+  renderFeatureImportance(data);
+  addToComparison(data);
+  renderComparison();
+}
+
+function renderROC(data) {
+  const existing = rocModels.find(m => m.model_type === data.model_type);
+  if (existing) {
+    existing.roc_curve = data.roc_curve;
+  } else {
+    rocModels.push({
+      model_type: data.model_type,
+      label: MODEL_LABELS[data.model_type],
+      roc_curve: data.roc_curve
+    });
+  }
+
+  const ctx = document.getElementById("rocChart").getContext("2d");
+  if (rocChart) rocChart.destroy();
+
+  const datasets = rocModels.map((m, i) => ({
+    label: `${m.label} (AUC=${m.roc_curve.auc || 0})`,
+    data: m.roc_curve.fpr.map((fpr, j) => ({ x: fpr, y: m.roc_curve.tpr[j] })).filter(p => p.x !== null && p.y !== null),
+    borderColor: ROC_COLORS[i % ROC_COLORS.length],
+    backgroundColor: ROC_COLORS[i % ROC_COLORS.length] + "15",
+    borderWidth: 2,
+    pointRadius: 0,
+    fill: false,
+    tension: 0.3
+  }));
+
+  datasets.push({
+    label: "随机 (AUC=0.5)",
+    data: [{x: 0, y: 0}, {x: 1, y: 1}],
+    borderColor: "#b4b2a9",
+    borderWidth: 1,
+    borderDash: [4, 4],
+    pointRadius: 0,
+    fill: false
+  });
+
+  rocChart = new Chart(ctx, {
+    type: "scatter",
+    data: { datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      showLine: true,
+      plugins: {
+        legend: {
+          position: "bottom",
+          labels: { font: { size: 11 } }
+        },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => `FPR=${ctx.parsed.x.toFixed(3)}, TPR=${ctx.parsed.y.toFixed(3)}`
+          }
+        }
+      },
+      scales: {
+        x: {
+          title: { display: true, text: "假正率 (FPR)", font: { size: 12 } },
+          min: 0, max: 1,
+          grid: { color: "#e1e0d8" }
+        },
+        y: {
+          title: { display: true, text: "真正率 (TPR)", font: { size: 12 } },
+          min: 0, max: 1,
+          grid: { color: "#e1e0d8" }
+        }
+      }
+    }
+  });
+}
+
+function renderCompareTable(data) {
+  const tbody = document.querySelector("#compareTable tbody");
+  const rows = [
+    { name: "训练集", m: data.metrics.train },
+    { name: "验证集", m: data.metrics.validation },
+    { name: "测试集", m: data.metrics.test }
+  ];
+  const best = {};
+  ["accuracy","precision","recall","f1","auc"].forEach(k => {
+    best[k] = Math.max(...rows.map(r => r.m[k] != null ? r.m[k] : -Infinity));
+  });
+  tbody.innerHTML = rows.map(r => `
+    <tr>
+      <td style="font-weight:500;">${r.name}</td>
+      <td class="${r.m.accuracy===best.accuracy?'best':''}">${formatMetric(r.m.accuracy)}</td>
+      <td class="${r.m.precision===best.precision?'best':''}">${formatMetric(r.m.precision)}</td>
+      <td class="${r.m.recall===best.recall?'best':''}">${formatMetric(r.m.recall)}</td>
+      <td class="${r.m.f1===best.f1?'best':''}">${formatMetric(r.m.f1)}</td>
+      <td class="${r.m.auc===best.auc?'best':''}">${r.m.auc != null ? r.m.auc.toFixed(4) : "N/A"}</td>
+    </tr>
+  `).join("");
+}
+
+function renderFeatureImportance(data) {
+  if (!data.feature_importance) {
+    document.getElementById("featureCard").style.display = "none";
+    return;
+  }
+  document.getElementById("featureCard").style.display = "block";
+  const fi = data.feature_importance;
+  const top = fi.names.slice(0, 12).map((name, i) => ({ name, value: fi.values[i] }));
+
+  const ctx = document.getElementById("fiChart").getContext("2d");
+  if (fiChart) fiChart.destroy();
+
+  fiChart = new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels: top.map(t => t.name.length > 12 ? t.name.substring(0, 10) + "..." : t.name),
+      datasets: [{
+        label: "重要性",
+        data: top.map(t => t.value),
+        backgroundColor: "#378add",
+        borderRadius: 4
+      }]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            title: (items) => top[items[0].dataIndex].name,
+            label: (item) => `重要性: ${item.parsed.x.toFixed(4)}`
+          }
+        }
+      },
+      scales: {
+        x: {
+          title: { display: true, text: "重要性", font: { size: 12 } },
+          grid: { color: "#e1e0d8" }
+        },
+        y: {
+          grid: { display: false }
+        }
+      }
+    }
+  });
+}
+
+function addToComparison(data) {
+  const existing = trainedModels.find(m => m.model_type === data.model_type);
+  const entry = {
+    model_type: data.model_type,
+    label: MODEL_LABELS[data.model_type],
+    color: ROC_COLORS[Object.keys(MODEL_LABELS).indexOf(data.model_type) % ROC_COLORS.length],
+    metrics: data.metrics,
+    training_time_sec: data.training_time_sec,
+    confusion_matrix: data.confusion_matrix
+  };
+  if (existing) {
+    Object.assign(existing, entry);
+  } else {
+    trainedModels.push(entry);
+  }
+}
+
+function renderComparison() {
+  const card = document.getElementById("comparisonCard");
+  if (trainedModels.length === 0) {
+    card.classList.remove("show");
+    return;
+  }
+  card.classList.add("show");
+  document.getElementById("compCount").textContent = `已对比 ${trainedModels.length} 个模型`;
+
+  const metricKeys = ["accuracy", "precision", "recall", "f1", "auc"];
+  const best = {};
+  metricKeys.forEach(k => {
+    best[k] = Math.max(...trainedModels.map(m => m.metrics.test[k] != null ? m.metrics.test[k] : -Infinity));
+  });
+
+  const tbody = document.querySelector("#compTable tbody");
+  tbody.innerHTML = trainedModels.map(m => {
+    const t = m.metrics.test;
+    return `
+      <tr>
+        <td><span class="model-badge" style="background:${m.color};"></span>${m.label}</td>
+        <td class="${t.accuracy===best.accuracy?'best':''}">${formatMetric(t.accuracy)}</td>
+        <td class="${t.precision===best.precision?'best':''}">${formatMetric(t.precision)}</td>
+        <td class="${t.recall===best.recall?'best':''}">${formatMetric(t.recall)}</td>
+        <td class="${t.f1===best.f1?'best':''}">${formatMetric(t.f1)}</td>
+        <td class="${t.auc===best.auc?'best':''}">${t.auc != null ? t.auc.toFixed(4) : "N/A"}</td>
+        <td style="color:#888780;">${m.training_time_sec}s</td>
+      </tr>
+    `;
+  }).join("");
+
+  renderCompBarChart();
+  renderCompRadarChart();
+}
+
+function renderCompBarChart() {
+  const ctx = document.getElementById("compBarChart").getContext("2d");
+  if (compBarChart) compBarChart.destroy();
+
+  const metricLabels = ["Accuracy", "Precision", "Recall", "F1", "AUC"];
+  const metricKeys = ["accuracy", "precision", "recall", "f1", "auc"];
+
+  const datasets = trainedModels.map(m => ({
+    label: m.label,
+    data: metricKeys.map(k => m.metrics.test[k] != null ? m.metrics.test[k] * 100 : 0),
+    backgroundColor: m.color + "cc",
+    borderColor: m.color,
+    borderWidth: 1,
+    borderRadius: 4
+  }));
+
+  compBarChart = new Chart(ctx, {
+    type: "bar",
+    data: { labels: metricLabels, datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: "bottom", labels: { font: { size: 11 } } },
+        tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}%` } }
+      },
+      scales: {
+        x: { grid: { display: false } },
+        y: {
+          title: { display: true, text: "百分比 (%)", font: { size: 12 } },
+          min: 0, max: 100,
+          grid: { color: "#e1e0d8" }
+        }
+      }
+    }
+  });
+}
+
+function renderCompRadarChart() {
+  const ctx = document.getElementById("compRadarChart").getContext("2d");
+  if (compRadarChart) compRadarChart.destroy();
+
+  const metricLabels = ["Accuracy", "Precision", "Recall", "F1", "AUC"];
+  const metricKeys = ["accuracy", "precision", "recall", "f1", "auc"];
+
+  const datasets = trainedModels.map(m => ({
+    label: m.label,
+    data: metricKeys.map(k => m.metrics.test[k] != null ? m.metrics.test[k] * 100 : 0),
+    backgroundColor: m.color + "20",
+    borderColor: m.color,
+    borderWidth: 2,
+    pointBackgroundColor: m.color,
+    pointRadius: 3
+  }));
+
+  compRadarChart = new Chart(ctx, {
+    type: "radar",
+    data: { labels: metricLabels, datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: "bottom", labels: { font: { size: 11 } } },
+        tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.r.toFixed(1)}%` } }
+      },
+      scales: {
+        r: {
+          min: 0, max: 100,
+          ticks: { stepSize: 20, font: { size: 9 }, backdropColor: "transparent" },
+          pointLabels: { font: { size: 11 } },
+          grid: { color: "#e1e0d8" },
+          angleLines: { color: "#e1e0d8" }
+        }
+      }
+    }
+  });
+}
+
+async function startTrainingAll() {
+  const btn = document.getElementById("btnTrainAll");
+  const btnTrain = document.getElementById("btnTrain");
+  btn.disabled = true;
+  btnTrain.disabled = true;
+  btn.textContent = "训练中...";
+  document.getElementById("loadingOverlay").classList.add("show");
+
+  const models = Object.keys(MODEL_LABELS);
+  for (let i = 0; i < models.length; i++) {
+    const mt = models[i];
+    document.getElementById("loadingText").textContent = `正在训练 ${MODEL_LABELS[mt]} (${i + 1}/${models.length})...`;
+    try {
+      const resp = await fetch("/api/train", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model_type: mt, params: {} })
+      });
+      const text = await resp.text();
+      const data = JSON.parse(text.replace(/\bNaN\b/g, "null").replace(/\bInfinity\b/g, "null").replace(/\b-Infinity\b/g, "null"));
+      if (data.status === "error") {
+        console.error(`${mt} training failed:`, data.message);
+        continue;
+      }
+      document.getElementById("emptyState").style.display = "none";
+      document.getElementById("resultSection").classList.add("show");
+      if (i === models.length - 1) {
+        renderResults(data);
+      } else {
+        addToComparison(data);
+        renderComparison();
+      }
+    } catch (e) {
+      console.error(`${mt} request failed:`, e);
+    }
+  }
+
+  btn.disabled = false;
+  btnTrain.disabled = false;
+  btn.textContent = "一键训练全部模型";
+  document.getElementById("loadingOverlay").classList.remove("show");
+}
+
+function clearComparison() {
+  trainedModels = [];
+  rocModels = [];
+  const card = document.getElementById("comparisonCard");
+  card.classList.remove("show");
+  if (compBarChart) { compBarChart.destroy(); compBarChart = null; }
+  if (compRadarChart) { compRadarChart.destroy(); compRadarChart = null; }
+}
+
+renderParams();
+loadDataInfo();
+</script>
+
+<script>
+// === GitHub Pages 离线检测 ===
+(function(){
+  var checked = false;
+  function markOffline(){
+    if (checked) return; checked = true;
+    document.body.classList.add('backend-offline');
+    var tag = document.getElementById('dataTag');
+    if (tag) tag.textContent = '⚠️ 后端未运行（静态展示模式）';
+    // 拦截训练按钮
+    var btn = document.getElementById('btnTrain');
+    if (btn) {
+      btn.addEventListener('click', function(e){
+        e.preventDefault();
+        alert('此平台需 Flask 后端支持，GitHub Pages 仅作界面展示。\n\n如需完整功能，请克隆仓库后本地运行：\n  pip install -r requirements.txt\n  python app.py');
+      }, true);
+    }
+  }
+  // 检测 /api/data_info 是否可达
+  fetch('/api/data_info').then(function(r){
+    if (!r.ok) markOffline();
+  }).catch(markOffline);
+  // 1.5 秒后若数据仍未加载，也判定为离线
+  setTimeout(function(){
+    var tag = document.getElementById('dataTag');
+    if (tag && tag.textContent.indexOf('数据加载中') >= 0) markOffline();
+  }, 1500);
+})();
+</script>
+
+</body>
+</html>
